@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import FarmCropTable from "@/components/FarmCropTable";
 import { Sprout, MapPin, Calendar, Thermometer, Clock, BookOpen, Plus, Sparkles, TrendingUp, TrendingDown, Wallet, CheckCircle2, CloudSun, Droplets, Sun, Trash2, Save, Building } from "lucide-react";
 import { saveFarmToDB, FarmSavePayload } from "@/app/services/farmService";
-import type { FarmCropItem } from "@/types/farm";
+import type { FarmCropItem } from "@/types/farm1";
 // ==========================================
 // 1. 전국 시·도 데이터 및 작물 GDD DB
 // ==========================================
@@ -176,7 +176,7 @@ export default function FarmManagementPage() {
       statusType: newCropForm.statusType,
       plantDate: newCropForm.plantDate,
       bloomDate: newCropForm.bloomDate,
-      targetGdd: newCropForm.targetGdd,
+      targetGDD: newCropForm.targetGdd,
       facilityType: newCropForm.facilityType,
       // 🌟 FarmCropItem 인터페이스에서 요구하는 추가 속성들 매핑
       location: typeof fullAddress !== "undefined" ? fullAddress : "",

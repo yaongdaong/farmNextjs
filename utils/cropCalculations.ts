@@ -1,6 +1,49 @@
-import { CropVariety, TimingCalculations, YieldCalculations } from "../types/crop";
+import { FarmCropItem, GrowthStage } from "../types/farm1";
 
-export function calculateGDDTiming(plantingDate: string, floweringDate: string, facilityType: "outdoor" | "vinyl" | "glass", activeCrop: CropVariety): TimingCalculations {
+// 1. AI 영농일지 텍스트 파서 (개화일 / 파종일 자동 감지 및 상태 전환)
+export function parseLogTextForDates(logText: string, crops: FarmCropItem[]): { updatedCrops: FarmCropItem[]; detectedMessage?: string } {
+  let detectedMessage = "";
+  const today = new Date().toISOString().split("T")[0];
+
+  const updatedCrops = crops.map((crop) => {
+    // 작물 이름이 포함되어 있고 '꽃' 또는 '개화'라는 키워드가 있을 때
+    if (logText.includes(crop.cropName) && (logText.includes("꽃") || logText.includes("개화"))) {
+      detectedMessage = `AI가 일지에서 [${crop.cropName} - 개화일: ${today}]을 자동 감지하여 업데이트했습니다!`;
+      return {
+        ...crop,
+        bloomDate: today,
+        growthStatus: "생장" as GrowthStage,
+        statusType: "GROWING" as const,
+      };
+    }
+    // 작물 이름이 포함되어 있고 '파종' 또는 '심었'이라는 키워드가 있을 때
+    if (logText.includes(crop.cropName) && (logText.includes("파종") || logText.includes("심었"))) {
+      detectedMessage = `AI가 일지에서 [${crop.cropName} - 파종일: ${today}]을 자동 감지하여 업데이트했습니다!`;
+      return {
+        ...crop,
+        plantDate: today,
+        growthStatus: "파종" as GrowthStage,
+        statusType: "PLANNED" as const,
+      };
+    }
+    return crop;
+  });
+
+  return { updatedCrops, detectedMessage };
+}
+
+// 2. 고정밀 적산온도(GDD) & 수확 시기 예측 계산기 (첫 번째 코드의 정교함 유지)
+export function calculateGDDTiming(
+  plantingDate: string,
+  floweringDate: string | undefined,
+  facilityType: "outdoor" | "vinyl" | "glass" | string,
+  activeCrop: {
+    targetGDD: number;
+    avgTempRecent: number;
+    baseTemp: number;
+    recent7DaysAvg: number;
+  },
+) {
   if (!plantingDate) {
     return {
       daysElapsed: 0,
@@ -18,6 +61,7 @@ export function calculateGDDTiming(plantingDate: string, floweringDate: string, 
   const today = new Date();
   const pDate = new Date(plantingDate);
 
+  // 시설 형태별 온도 보정값 적용
   let tempOffset = 0;
   if (facilityType === "vinyl") tempOffset = 2.5;
   if (facilityType === "glass") tempOffset = 4.0;
@@ -63,6 +107,7 @@ export function calculateGDDTiming(plantingDate: string, floweringDate: string, 
   };
 }
 
+// 3. 수확량 및 재무/가계부 정산 계산기
 export function calculateYieldAndFinancials(params: {
   areaMode: "pyeong" | "m2" | "plants";
   areaValue: number;
@@ -76,8 +121,11 @@ export function calculateYieldAndFinancials(params: {
   fertilizerCost: number;
   pesticideCost: number;
   utilityCost: number;
-  activeCrop: CropVariety;
-}): YieldCalculations {
+  activeCrop: {
+    standardPlantDensity: number;
+    standardGradeA: number;
+  };
+}) {
   const { areaMode, areaValue, plantCountInput, fruitsPerPlant, avgFruitWeightG, pestDamageRate, cultivationMethod, actualHarvestedKg, unitPrice, fertilizerCost, pesticideCost, utilityCost, activeCrop } = params;
 
   let totalPlants = 0;

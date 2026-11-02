@@ -1,5 +1,5 @@
 import React from "react";
-import { FarmCropItem } from "@/types/farm";
+import { FarmCropItem } from "@/types/farm1";
 
 interface FarmCropTableProps {
   crops: FarmCropItem[];

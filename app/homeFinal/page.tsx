@@ -1,0 +1,357 @@
+"use client";
+
+import React, { useState, useEffect, ChangeEvent, FormEvent } from "react";
+import { CropItem, AccountItem, LogEntry, CommunityPost, FarmProfile, AnalyzeResult } from "@/types/farm";
+import Header from "@/components/Header";
+import HomeTab from "@/components/HomeTab";
+import AiTab from "@/components/AiTab";
+import SolutionTab from "@/components/SolutionTab";
+import FarmModal from "@/components/FarmModal";
+import { updateItemField } from "@/utils/stateHelpers";
+import { getFarmProfile, saveFarmProfile, getLogs, saveLogEntry, analyzeVoiceInput, analyzeFarmImage } from "../actions/farmServerActions";
+
+export default function HomeFinalPage() {
+  const [activeTab, setActiveTab] = useState<"home" | "ai" | "solution">("home");
+
+  const [farmName, setFarmName] = useState<string>("의성 황금 들녘 농장");
+  const [selectedSido, setSelectedSido] = useState<string>("경상북도");
+  const [selectedSigungu, setSelectedSigungu] = useState<string>("의성군");
+
+  const [isFarmModalOpen, setIsFarmModalOpen] = useState<boolean>(false);
+
+  const [crops, setCrops] = useState<CropItem[]>([]);
+  const [editCrops, setEditCrops] = useState<CropItem[]>([]);
+  const [logs, setLogs] = useState<LogEntry[]>([]);
+
+  useEffect(() => {
+    async function loadInitialData() {
+      try {
+        const profile: FarmProfile = await getFarmProfile();
+        setFarmName(profile.farmName);
+        setSelectedSido(profile.selectedSido);
+        setSelectedSigungu(profile.selectedSigungu);
+        setCrops(profile.crops);
+
+        const initialLogs: LogEntry[] = await getLogs();
+        setLogs(initialLogs);
+      } catch (error: unknown) {
+        console.error("초기 데이터를 불러오는 중 오류 발생:", error);
+      }
+    }
+    loadInitialData();
+  }, []);
+
+  const handleOpenFarmModal = () => {
+    setEditCrops(JSON.parse(JSON.stringify(crops)));
+    setIsFarmModalOpen(true);
+  };
+
+  const handleAddEditCrop = () => {
+    const newCrop: CropItem = {
+      id: Date.now().toString(),
+      name: "",
+      area: 0,
+      stage: "영양생장",
+      facilityType: "노지",
+      plantDate: new Date().toISOString().split("T")[0],
+      bloomDate: new Date().toISOString().split("T")[0],
+      currentGDD: 0,
+      targetGDD: 1000,
+    };
+    setEditCrops([...editCrops, newCrop]);
+  };
+
+  const handleEditCropChange = <K extends keyof CropItem>(id: string, field: K, value: CropItem[K]) => {
+    setEditCrops((prev) => updateItemField(prev, id, field, value));
+  };
+
+  const [logDate, setLogDate] = useState<string>(new Date().toISOString().split("T")[0]);
+  const [logCrop, setLogCrop] = useState<string>("산딸기");
+  const [logGrowthStage, setLogGrowthStage] = useState<string>("성숙/수확");
+  const [selectedTasks, setSelectedTasks] = useState<string[]>(["수확"]);
+  const [logContent, setLogContent] = useState<string>("");
+
+  const [accountItems, setAccountItems] = useState<AccountItem[]>([{ id: "1", calcType: "income", category: "직거래/DTC", item: "", quantity: "", amount: 0 }]);
+
+  const handleAddAccountItem = () => {
+    const newItem: AccountItem = {
+      id: Date.now().toString(),
+      calcType: "income",
+      category: "직거래/DTC",
+      item: "",
+      quantity: "",
+      amount: 0,
+    };
+    setAccountItems([...accountItems, newItem]);
+  };
+
+  const handleRemoveAccountItem = (id: string) => {
+    if (accountItems.length === 1) {
+      alert("최소 1개의 가계부 항목은 유지되어야 합니다.");
+      return;
+    }
+    setAccountItems(accountItems.filter((item) => item.id !== id));
+  };
+
+  const handleAccountItemChange = <K extends keyof AccountItem>(id: string, field: K, value: AccountItem[K]) => {
+    setAccountItems((prev) => updateItemField(prev, id, field, value));
+  };
+
+  const [communityPosts] = useState<CommunityPost[]>([
+    {
+      id: "1",
+      category: "농기계 대여",
+      author: "안계면 이이장님",
+      title: "승용 마늘 이식기 이틀간 빌려드립니다.",
+      desc: "일 3만원 / 세척 후 반납 조건",
+    },
+    {
+      id: "2",
+      category: "일손 품앗이",
+      author: "비안면 김농가",
+      title: "다음 주 목요일 산딸기 수확 품앗이 구합니다 (3명)",
+      desc: "다음 달 마늘 수확 때 품앗이 맞춰드립니다.",
+    },
+  ]);
+
+  const totalPyung = crops.reduce((acc, curr) => acc + (curr.area || 0), 0);
+
+  const totalIncome = logs.reduce((acc, log) => {
+    return acc + log.accountItems.filter((i) => i.calcType === "income").reduce((iAcc, cur) => iAcc + (cur.amount || 0), 0);
+  }, 0);
+
+  const totalExpense = logs.reduce((acc, log) => {
+    return acc + log.accountItems.filter((i) => i.calcType === "expense").reduce((iAcc, cur) => iAcc + (cur.amount || 0), 0);
+  }, 0);
+
+  const netProfit = totalIncome - totalExpense;
+
+  const expenseByCategory: Record<string, number> = {
+    "모종/씨앗": 0,
+    "비료/영양제": 0,
+    "농약/방제비": 0,
+    포장재료비: 0,
+    인건비: 0,
+    기타자재: 0,
+  };
+
+  const incomeByCategory: Record<string, number> = {
+    "직거래/DTC": 0,
+    도매출하: 0,
+    "가공/체험관광": 0,
+    정부보조금: 0,
+  };
+
+  logs.forEach((log) => {
+    log.accountItems.forEach((item) => {
+      if (item.calcType === "expense" && item.category && item.category in expenseByCategory) {
+        expenseByCategory[item.category] += item.amount || 0;
+      }
+      if (item.calcType === "income" && item.category && item.category in incomeByCategory) {
+        incomeByCategory[item.category] += item.amount || 0;
+      }
+    });
+  });
+
+  const toggleTask = (task: string) => {
+    if (selectedTasks.includes(task)) {
+      setSelectedTasks(selectedTasks.filter((t) => t !== task));
+    } else {
+      setSelectedTasks([...selectedTasks, task]);
+    }
+  };
+
+  // AI 음성 인식 (타입 충돌 방지를 위해 any 활용 대신 안전한 단언 사용)
+  const handleAiVoiceInput = () => {
+    const SpeechRecognitionAPI =
+      (
+        window as unknown as {
+          SpeechRecognition?: new () => { lang: string; onresult: (e: { results: { [key: number]: { [key: number]: { transcript: string } } } }) => void; start: () => void };
+          webkitSpeechRecognition?: new () => { lang: string; onresult: (e: { results: { [key: number]: { [key: number]: { transcript: string } } } }) => void; start: () => void };
+        }
+      ).SpeechRecognition || (window as unknown as { webkitSpeechRecognition?: new () => { lang: string; onresult: (e: { results: { [key: number]: { [key: number]: { transcript: string } } } }) => void; start: () => void } }).webkitSpeechRecognition;
+
+    if (!SpeechRecognitionAPI) {
+      alert("이 브라우저는 음성 인식을 지원하지 않습니다.");
+      return;
+    }
+
+    const recognition = new SpeechRecognitionAPI();
+    recognition.lang = "ko-KR";
+
+    recognition.onresult = async (event) => {
+      const speechText = event.results[0][0].transcript;
+      const res: AnalyzeResult = await analyzeVoiceInput(speechText);
+
+      if (res.success) {
+        if (res.cropName) setLogCrop(res.cropName);
+        if (res.growthStage) setLogGrowthStage(res.growthStage);
+        if (res.tasks) setSelectedTasks(res.tasks as string[]);
+        setLogContent(res.resultText || speechText);
+        if (res.accountItems) {
+          const mappedItems: AccountItem[] = res.accountItems.map((item) => ({
+            id: item.id,
+            calcType: item.calcType,
+            category: item.category,
+            item: item.item,
+            quantity: item.quantity,
+            amount: item.amount,
+          }));
+          setAccountItems(mappedItems);
+        }
+        alert("🎤 AI 음성 분석 완료!");
+      }
+    };
+
+    recognition.start();
+  };
+
+  // AI 사진 분석 (id 인자 추가)
+  const handleAiPhotoInput = async (id: string, e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setLogContent(`[AI 사진 분석 중... ID: ${id}] 현장 사진 분석 및 장부 자동 생성을 진행하고 있습니다...`);
+
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = async () => {
+      try {
+        const targetCropName = logCrop || "산딸기";
+        const base64String = reader.result as string;
+        const res: AnalyzeResult = await analyzeFarmImage(base64String, targetCropName, "400평");
+
+        if (res.success) {
+          if (res.cropName) setLogCrop(res.cropName);
+          if (res.growthStage) setLogGrowthStage(res.growthStage);
+          if (res.tasks) setSelectedTasks(res.tasks as string[]);
+          setLogContent(res.resultText || "사진 분석 완료");
+
+          if (res.accountItems) {
+            const mappedItems: AccountItem[] = res.accountItems.map((item) => ({
+              id: item.id,
+              calcType: item.calcType,
+              category: item.category,
+              item: item.item,
+              quantity: item.quantity,
+              amount: item.amount,
+            }));
+            setAccountItems((prev) => [...prev, ...mappedItems]);
+          }
+          alert("📸 AI 사진 분석 완료!");
+        } else {
+          setLogContent("[사진 분석 실패]");
+          alert(res.error || "사진 분석에 실패했습니다.");
+        }
+      } catch (err: unknown) {
+        console.error("사진 분석 오류:", err);
+        setLogContent("[사진 분석 오류 발생]");
+        alert("사진 분석 중 오류가 발생했습니다.");
+      }
+    };
+  };
+
+  const handleSaveLog = async (e: FormEvent) => {
+    e.preventDefault();
+    const newEntry: LogEntry = {
+      id: Date.now().toString(),
+      date: logDate,
+      targetCrop: logCrop,
+      growthStage: logGrowthStage,
+      selectedTasks,
+      content: logContent,
+      accountItems: accountItems.filter((i) => i.calcType !== "none" && i.item.trim() !== ""),
+    };
+
+    const res = await saveLogEntry(newEntry);
+    if (res.success) {
+      setLogs(res.logs as LogEntry[]);
+      setLogContent("");
+      setAccountItems([{ id: Date.now().toString(), calcType: "income", category: "직거래/DTC", item: "", quantity: "", amount: 0 }]);
+      alert(res.message);
+    } else {
+      alert(res.message);
+    }
+  };
+
+  const handleSaveFarm = async (e: FormEvent) => {
+    e.preventDefault();
+    const updatedProfile: FarmProfile = {
+      farmName,
+      selectedSido,
+      selectedSigungu,
+      crops: editCrops,
+    };
+
+    const res = await saveFarmProfile(updatedProfile);
+    if (res.success) {
+      setCrops(editCrops);
+      setIsFarmModalOpen(false);
+      alert(res.message);
+    } else {
+      alert(res.message);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans pb-16">
+      <Header selectedSido={selectedSido} selectedSigungu={selectedSigungu} activeTab={activeTab} setActiveTab={setActiveTab} />
+
+      <main className="max-w-6xl mx-auto px-4 py-8 space-y-10">
+        {activeTab === "home" && (
+          <HomeTab
+            farmName={farmName}
+            selectedSido={selectedSido}
+            selectedSigungu={selectedSigungu}
+            totalPyung={totalPyung}
+            crops={crops}
+            handleOpenFarmModal={handleOpenFarmModal}
+            netProfit={netProfit}
+            totalIncome={totalIncome}
+            totalExpense={totalExpense}
+            logs={logs}
+            logDate={logDate}
+            setLogDate={setLogDate}
+            logCrop={logCrop}
+            setLogCrop={setLogCrop}
+            logGrowthStage={logGrowthStage}
+            setLogGrowthStage={setLogGrowthStage}
+            selectedTasks={selectedTasks}
+            toggleTask={toggleTask}
+            logContent={logContent}
+            setLogContent={setLogContent}
+            accountItems={accountItems}
+            handleAddAccountItem={handleAddAccountItem}
+            handleRemoveAccountItem={handleRemoveAccountItem}
+            handleAccountItemChange={handleAccountItemChange}
+            handleAiVoiceInput={handleAiVoiceInput}
+            handleAiPhotoInput={handleAiPhotoInput}
+            handleSaveLog={handleSaveLog}
+            incomeByCategory={incomeByCategory}
+            expenseByCategory={expenseByCategory}
+          />
+        )}
+
+        {activeTab === "ai" && <AiTab selectedSigungu={selectedSigungu} />}
+
+        {activeTab === "solution" && <SolutionTab selectedSigungu={selectedSigungu} selectedSido={selectedSido} communityPosts={communityPosts} />}
+      </main>
+
+      <FarmModal
+        isOpen={isFarmModalOpen}
+        onClose={() => setIsFarmModalOpen(false)}
+        farmName={farmName}
+        setFarmName={setFarmName}
+        selectedSido={selectedSido}
+        setSelectedSido={setSelectedSido}
+        selectedSigungu={selectedSigungu}
+        setSelectedSigungu={setSelectedSigungu}
+        editCrops={editCrops}
+        setEditCrops={setEditCrops}
+        handleEditCropChange={handleEditCropChange}
+        handleAddEditCrop={handleAddEditCrop}
+        handleSaveFarm={handleSaveFarm}
+      />
+    </div>
+  );
+}

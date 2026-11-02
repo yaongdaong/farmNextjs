@@ -1,47 +1,62 @@
-// farm.ts
-export interface FarmCropItem {
+export interface CropItem {
   id: string;
-
-  cropName: string;
-  location: string;
-
-  areaSize: number;
+  name: string;
+  area: number;
+  stage: string;
+  facilityType: string;
   plantDate: string;
-  bloomDate?: string;
+  bloomDate: string;
+  currentGDD: number;
+  targetGDD: number;
+}
 
-  statusType: "GROWING" | "PLANNED";
-  growthStatus: string;
+export interface AccountItem {
+  id: string;
+  calcType: "income" | "expense" | "none";
+  category: string;
+  item: string;
+  quantity: string;
+  amount: number;
+}
 
-  accumulatedTemp: number;
-  targetTemp?: number;
+export interface LogEntry {
+  id: string;
+  date: string;
+  targetCrop: string;
+  growthStage: string;
+  selectedTasks: string[];
+  content: string;
+  accountItems: AccountItem[];
+}
 
-  baseTemp?: number;
-  targetGdd?: number;
+export interface FarmProfile {
+  farmName: string;
+  selectedSido: string;
+  selectedSigungu: string;
+  crops: CropItem[];
+}
 
-  facilityType?: string;
+export interface CommunityPost {
+  id: string;
+  category: string;
+  author: string;
+  title: string;
+  desc: string;
+}
 
-  accumulatedTempText?: string;
-  expectedHarvestText?: string;
-
-  analysisResult?: string;
-  isEditing?: boolean;
-  aiReport?: {
-    cropName: string;
+export interface AnalyzeResult {
+  success: boolean;
+  resultText?: string;
+  growthStage?: string;
+  cropName?: string;
+  tasks?: string[];
+  accountItems?: Array<{
+    id: string;
+    calcType: "income" | "expense";
     category: string;
-    accuracy: number;
-    accumulatedTemp: number;
-    targetTemp: number;
-    environmentCorrection: string;
-    expectedHarvestDate: string;
-    daysRemaining: number;
-    shippingBuffer: string;
-    expectedYield: number;
-    fertilizerSchedule: {
-      stage: string;
-      date: string;
-      type: string;
-      amount: string;
-      fertilizer_name?: string;
-    }[];
-  };
+    item: string;
+    quantity: string;
+    amount: number;
+  }>;
+  error?: string;
 }

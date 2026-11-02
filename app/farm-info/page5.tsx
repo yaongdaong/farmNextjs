@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import FarmCropTable from "@/components/FarmCropTable";
-import { FarmCropItem } from "@/types/farm";
+import { FarmCropItem } from "@/types/farm1";
 import { Sprout, MapPin, Calendar, Thermometer, Clock, BookOpen, Plus, Sparkles, TrendingUp, TrendingDown, Wallet, CheckCircle2, CloudSun, Droplets, Sun, Trash2, Save } from "lucide-react";
 import { saveFarmToDB, FarmSavePayload } from "@/app/services/farmService";
 
@@ -167,26 +167,26 @@ export default function FarmManagementPage() {
       setLoading(true);
       const response = await fetch("http://localhost:8000/api/farm-list");
 
-if (response.ok) {
-  const dbData = await response.json();
-  if (dbData && dbData.length > 0) {
-    // DB 응답 데이터를 FarmCropItem 형식에 맞게 바인딩
-    const formattedData: FarmCropItem[] = dbData.map((item: BackendFarmResponse) => ({
-      id: item.id || `farm-${Math.random()}`,
-      cropName: item.cropName || item.name || "미지정 작물",
-      location: item.location || "위치 정보 없음",
-      areaSize: item.areaSize || item.area || 0,
-      growthStatus: item.growthStatus || item.growthStage || "일지 미작성",
-      plantDate: item.plantDate || "-",
-      bloomDate: item.bloomDate || "-",
-      accumulatedTemp: item.accumulatedTemp ?? item.accumulated_temp ?? 0,
-      targetTemp: item.targetTemp ?? item.targetGdd ?? 1000,
-    }));
+      if (response.ok) {
+        const dbData = await response.json();
+        if (dbData && dbData.length > 0) {
+          // DB 응답 데이터를 FarmCropItem 형식에 맞게 바인딩
+          const formattedData: FarmCropItem[] = dbData.map((item: BackendFarmResponse) => ({
+            id: item.id || `farm-${Math.random()}`,
+            cropName: item.cropName || item.name || "미지정 작물",
+            location: item.location || "위치 정보 없음",
+            areaSize: item.areaSize || item.area || 0,
+            growthStatus: item.growthStatus || item.growthStage || "일지 미작성",
+            plantDate: item.plantDate || "-",
+            bloomDate: item.bloomDate || "-",
+            accumulatedTemp: item.accumulatedTemp ?? item.accumulated_temp ?? 0,
+            targetTemp: item.targetTemp ?? item.targetGdd ?? 1000,
+          }));
 
-    setCropList(formattedData);
-    return;
-  }
-}
+          setCropList(formattedData);
+          return;
+        }
+      }
 
       // DB에 데이터가 없을 경우 더미데이터 fallback
       setCropList([
