@@ -1,6 +1,6 @@
 import React from "react";
 import { Settings, X } from "lucide-react";
-import { CropItem } from "../types/farm";
+import { Crop } from "../types/farm";
 import { KOREA_SIDO, KOREA_SIGUNGU, FACILITY_TYPE_OPTIONS, GROWTH_STAGE_OPTIONS } from "../constants/farmData";
 
 interface FarmModalProps {
@@ -12,9 +12,9 @@ interface FarmModalProps {
   setSelectedSido: (sido: string) => void;
   selectedSigungu: string;
   setSelectedSigungu: (sigungu: string) => void;
-  editCrops: CropItem[];
-  setEditCrops: React.Dispatch<React.SetStateAction<CropItem[]>>;
-  handleEditCropChange: <K extends keyof CropItem>(id: string, field: K, value: CropItem[K]) => void;
+  editCrops: Crop[];
+  setEditCrops: React.Dispatch<React.SetStateAction<Crop[]>>;
+  handleEditCropChange: <K extends keyof Crop>(id: number, field: K, value: Crop[K]) => void;
   handleAddEditCrop: () => void;
   handleSaveFarm: (e: React.FormEvent) => void;
 }
@@ -102,7 +102,7 @@ export default function FarmModal({ isOpen, onClose, farmName, setFarmName, sele
 
                     <div>
                       <label className="block text-[10px] text-slate-500 font-bold mb-0.5">시설 유형</label>
-                      <select value={c.facilityType} onChange={(e) => handleEditCropChange(c.id, "facilityType", e.target.value as CropItem["facilityType"])} className="w-full p-2 border rounded-lg bg-white font-semibold text-slate-800">
+                      <select value={c.facilityType} onChange={(e) => handleEditCropChange(c.id, "facilityType", e.target.value as Crop["facilityType"])} className="w-full p-2 border rounded-lg bg-white font-semibold text-slate-800">
                         {FACILITY_TYPE_OPTIONS.map((fOpt) => (
                           <option key={fOpt.value} value={fOpt.value}>
                             {fOpt.label}

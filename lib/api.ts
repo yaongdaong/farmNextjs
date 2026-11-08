@@ -52,7 +52,7 @@ export async function diagnosePest(file: File) {
   const formData = new FormData();
   formData.append("image", file);
 
-  const res = await fetch(`${API_BASE_URL}/api/ai/pest-diagnosis`, {
+  const res = await fetch(`${API_BASE_URL}/api/pest-diagnosis`, {
     method: "POST",
     body: formData,
   });
@@ -76,5 +76,23 @@ export async function sendHarvestNoticeSMS(payload: { receiver_phone: string; cr
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
+  return handleResponse(res);
+}
+
+// 파종 추천 작물 조회
+export async function getCropRecommendations(sigungu: string) {
+  const res = await fetch(`${API_BASE_URL}/api/crops/recommendations?sigungu=${encodeURIComponent(sigungu)}`, { cache: "no-store" });
+  return handleResponse(res);
+}
+
+// AI 출하 시세 예측 조회
+export async function getMarketPricePrediction(cropName: string) {
+  const res = await fetch(`${API_BASE_URL}/api/market/price-prediction?crop_name=${encodeURIComponent(cropName)}`, { cache: "no-store" });
+  return handleResponse(res);
+}
+
+// 실시간 기상 재해 분석 리포트 조회
+export async function getWeatherHazards(sigungu: string) {
+  const res = await fetch(`${API_BASE_URL}/api/weather/hazards?sigungu=${encodeURIComponent(sigungu)}`, { cache: "no-store" });
   return handleResponse(res);
 }

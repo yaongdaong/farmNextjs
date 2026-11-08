@@ -1,13 +1,13 @@
-export interface CropItem {
-  id: string;
+export interface Crop{
+  id: number;
   name: string;
   area: number;
   stage: string;
   facilityType: string;
   plantDate: string;
   bloomDate: string;
-  currentGDD: number;
-  targetGDD: number;
+  currentGdd: number;
+  targetGdd: number;
 }
 
 export interface AccountItem {
@@ -19,21 +19,21 @@ export interface AccountItem {
   amount: number;
 }
 
-export interface LogEntry {
-  id: string;
+export interface FarmLog {
+  id: number;
   date: string;
   targetCrop: string;
   growthStage: string;
   selectedTasks: string[];
-  content: string;
+  memo: string;
   accountItems: AccountItem[];
 }
 
-export interface FarmProfile {
+export interface Farm {
   farmName: string;
   selectedSido: string;
   selectedSigungu: string;
-  crops: CropItem[];
+  crops: Crop[];
 }
 
 export interface CommunityPost {

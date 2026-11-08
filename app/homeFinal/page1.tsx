@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { FarmInfo, FarmLogEntry, FarmCropItem } from "@/types/farm1";
+import { FarmInfo, FarmLog, FarmCropItem } from "@/types/farm1";
 import { parseLogTextForDates, calculateGDDTiming } from "@/utils/cropCalculations";
 
 export default function HomeFinalPage() {
@@ -47,7 +47,7 @@ export default function HomeFinalPage() {
   });
 
   // 2. 영농일지 & 가계부 상태
-  const [logs, setLogs] = useState<FarmLogEntry[]>([
+  const [logs, setLogs] = useState<FarmLog[]>([
     {
       id: "1",
       date: "2026-03-22",
@@ -91,7 +91,7 @@ export default function HomeFinalPage() {
     e.preventDefault();
     if (!logItem || !logAmount) return;
 
-    const newEntry: FarmLogEntry = {
+    const newEntry: FarmLog = {
       id: Date.now().toString(),
       date: new Date().toISOString().split("T")[0],
       cropName: logCrop,

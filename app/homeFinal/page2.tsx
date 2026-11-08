@@ -89,7 +89,7 @@ interface AccountItem {
   amount: number;
 }
 
-interface LogEntry {
+interface FarmLog {
   id: string;
   date: string;
   targetCrop: string;
@@ -178,7 +178,7 @@ export default function HomeFinalPage() {
     setEditCrops(editCrops.map((c) => (c.id === id ? { ...c, [field]: value } : c)));
   };
 
-  const [logs, setLogs] = useState<LogEntry[]>([
+  const [logs, setLogs] = useState<FarmLog[]>([
     {
       id: "1",
       date: "2026-10-24",
@@ -330,7 +330,7 @@ export default function HomeFinalPage() {
 
   const handleSaveLog = (e: React.FormEvent) => {
     e.preventDefault();
-    const newEntry: LogEntry = {
+    const newEntry: FarmLog = {
       id: Date.now().toString(),
       date: logDate,
       targetCrop: logCrop,

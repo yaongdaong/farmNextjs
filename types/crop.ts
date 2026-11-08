@@ -6,7 +6,7 @@ export interface CropVariety {
   varietyName: string;
   category: string;
   icon: string;
-  targetGDD: number;
+  targetGdd: number;
   baseTemp: number;
   standardPlantDensity: number; // 주/m²
   standardFruitWeight: number; // g
@@ -23,8 +23,8 @@ export interface CropVariety {
 
 export interface TimingCalculations {
   daysElapsed: number;
-  currentGDD: number;
-  targetGDD: number;
+  currentGdd: number;
+  targetGdd: number;
   progressPercent: number;
   estHarvestDate: string;
   daysRemaining: number;

@@ -1,5 +1,5 @@
 datasource db {
-  provider = "postgresql" // 또는 mysql, sqlite 등
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -7,49 +7,211 @@ generator client {
   provider = "prisma-client-js"
 }
 
-model FarmProfile {
-  id              String      @id @default(uuid())
-  farmName        String
-  selectedSido    String
-  selectedSigungu String
+// 1. 농장 정보 모델 (Python: Farm)
+model Farm {
+  id              Int          @id @default(autoincrement())
+  name            String       @map("name")
+  address         String       @map("address")
+  selectedSido    String?      @map("selectedSido")
+  selectedSigungu String?      @map("selectedSigungu")
+  actualArea      Float        @map("actualArea")
+  totalArea       Float        @map("totalArea")
+  gridX           Int          @map("gridX")
+  gridY           Int          @map("gridY")
+  plantDate       DateTime?    @map("plantDate")
+  bloomDate       DateTime?    @map("bloomDate")
+  harvestDate     DateTime?    @map("harvestDate")
+  statusType      String       @default("PLANNED") @map("statusType")
+  growthStatus    String       @default("영농생장기") @map("growthStatus")
+  accumulatedTemp Float        @default(0.0) @map("accumulatedTemp")
+  targetTemp      Float?       @map("targetTemp")
+  baseTemp        Float?       @map("baseTemp")
+  targetGdd       Float?       @map("targetGdd")
+  facilityType    String?      @map("facilityType")
+  createdAt       DateTime     @default(now()) @map("createdAt")
+  updatedAt       DateTime     @updatedAt @map("updatedAt")
+
   crops           Crop[]
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  farmLogs        FarmLog[]
+  predictions     Prediction[]
+  harvests        Harvest[]
+
+  @@map("farm")
 }
 
+// 2. 작물 정보 모델 (Python: Crop)
 model Crop {
-  id             String      @id @default(uuid())
-  name           String
-  area           Int
-  stage          String
-  facilityType   String
-  plantDate      String
-  bloomDate      String
-  currentGDD     Int
-  targetGDD      Int
-  farmProfileId  String
-  // 여기가 올바른 Prisma @relation 문법입니다.
-  farmProfile    FarmProfile @relation(fields: [farmProfileId], references: [id], onDelete: Cascade)
+  id            Int            @id @default(autoincrement())
+  farmId        Int            @map("farmId")
+  name          String         @map("name")
+  status        String         @default("ACTIVE") @map("status")
+  
+  // 프론트엔드 UI용 필드
+  area          Int?           @map("area")
+  stage         String?        @map("stage")
+  facilityType  String?        @map("facilityType")
+  currentGdd    Int?           @map("currentGdd")
+  
+  // Gdd 및 예측 필드 (Python의 targetGdd과 일치)
+  baseTemp      Float          @default(10.0) @map("baseTemp")
+  upperTemp     Float          @default(30.0) @map("upperTemp")
+  targetGdd     Float          @default(1500.0) @map("targetGdd")
+  expectedYield Float?         @map("expectedYield")
+  plantDate     DateTime?      @map("plantDate")
+  bloomDate     DateTime?      @map("bloomDate")
+  harvestDate   DateTime?      @map("harvestDate")
+  createdAt     DateTime       @default(now()) @map("createdAt")
+
+  farm          Farm           @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  stages        CropStageGdd[]
+  logs          UserCropLog[]
+  farmLogs      FarmLog[]
+
+  @@map("Crop")
 }
 
-model LogEntry {
-  id             String             @id @default(uuid())
-  date           String
-  targetCrop     String
-  growthStage    String
-  selectedTasks  String[]           
-  content        String
-  accountItems   AccountItem[]
-  createdAt      DateTime           @default(now())
+// 3. 작물 단계별 Gdd 모델 (Python: CropStageGdd)
+model CropStageGdd {
+  id        Int    @id @default(autoincrement())
+  cropId    Int    @map("cropId")
+  stageName String @map("stageName")
+  targetGdd Float  @map("targetGdd")
+
+  crop      Crop   @relation(fields: [cropId], references: [id], onDelete: Cascade)
+
+  @@map("crop_stage_gdds")
 }
 
+// 4. 유저 작물 로그 모델 (Python: UserCropLog)
+model UserCropLog {
+  id                       Int       @id @default(autoincrement())
+  userId                   Int       @default(1) @map("userId")
+  cropId                   Int       @map("cropId")
+  lastEventType            String    @default("PLANTED") @map("lastEventType")
+  lastEventDate            DateTime  @map("lastEventDate")
+  accumulatedGddSinceEvent Float     @default(0.0) @map("accumulatedGddSinceEvent")
+  estimatedHarvestDate     DateTime? @map("estimatedHarvestDate")
+  updatedAt                DateTime  @default(now()) @map("updatedAt")
+
+  crop                     Crop      @relation(fields: [cropId], references: [id], onDelete: Cascade)
+
+  @@map("user_crop_logs")
+}
+
+// 5. 영농 일지 모델 (Python: FarmLog)
+model FarmLog {
+  id            Int           @id @default(autoincrement())
+  farmId        Int?          @map("farmId")
+  cropId        Int?          @map("cropId")
+  date          DateTime      @map("date")
+  growthStage   String        @map("growthStage")
+  workType      String        @map("workType")
+  selectedTasks String[]      @map("selectedTasks")  // 다중선택 작업 배열
+  avgTemp       Float?        @map("avgTemp")
+  memo          String?       @map("memo")
+  createdAt     DateTime      @default(now()) @map("createdAt")
+
+  farm          Farm?         @relation(fields: [farmId], references: [id], onDelete: SetNull)
+  crop          Crop?         @relation(fields: [cropId], references: [id], onDelete: Cascade)
+  accountItems  AccountItem[]
+
+  @@map("farmLog")
+}
+
+// 6. 회계 항목 모델 (Python: AccountItem)
 model AccountItem {
-  id             String       @id @default(uuid())
-  calcType       String       
-  category       String
-  item           String
-  quantity       String
-  amount         Int
-  logEntryId     String
-  logEntry       LogEntry     @relation(fields: [logEntryId], references: [id], onDelete: Cascade)
+  id         String   @id @default(uuid())
+  calcType   String   @map("calcType")
+  category   String   @map("category")
+  item       String   @map("item")
+  quantity   String   @map("quantity")
+  amount     Int      @map("amount")
+  farnLogId Int      @map("farnLogId")
+
+  farnLog   FarmLog  @relation(fields: [farnLogId], references: [id], onDelete: Cascade)
+
+  @@map("account_items")
+}
+
+// 7. 수확량 예측 모델 (Python: Prediction)
+model Prediction {
+  id                   Int       @id @default(autoincrement())
+  farmId               Int       @map("farmId")
+  predictedHarvestDate DateTime? @map("predictedHarvestDate")
+  predictedYield       Float?    @map("predictedYield")
+  predictedGdd         Float?    @map("predictedGdd")
+  predictionDate       DateTime  @default(now()) @map("predictionDate")
+
+  farm                 Farm      @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@map("predictions")
+}
+
+// 8. 수확 이력 모델 (Python: Harvest)
+model Harvest {
+  id                Int      @id @default(autoincrement())
+  farmId            Int      @map("farmId")
+  actualHarvestDate DateTime @map("actualHarvestDate")
+  actualYield       Float    @map("actualYield")
+  memo              String?  @map("memo")
+  createdAt         DateTime @default(now()) @map("createdAt")
+
+  farm              Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@map("harvests")
+}
+
+// 9. 수확 예약 모델 (Python: HarvestReservationModel)
+model HarvestReservationModel {
+  id              String   @id @default(uuid())
+  farmId          String   @default("default-farm-id") @map("farmId")
+  cropName        String   @map("cropName")
+  harvestDate     DateTime @map("harvestDate")
+  expectedKg      Float    @map("expectedKg")
+  expectedRevenue Float    @map("expectedRevenue")
+  popupLinked     Boolean  @default(true) @map("popupLinked")
+  smsSent         Boolean  @default(true) @map("smsSent")
+  createdAt       DateTime @default(now()) @map("createdAt")
+
+  @@map("harvest_reservations")
+}
+
+// 10. 알림 구독 모델 (Python: NotificationSubscriptionModel)
+model NotificationSubscriptionModel {
+  id            String   @id @default(uuid())
+  phoneNumber   String   @map("phoneNumber")
+  sigungu       String   @map("sigungu")
+  isSubscribed  Boolean  @default(true) @map("isSubscribed")
+  createdAt     DateTime @default(now()) @map("createdAt")
+
+  @@map("notification_subscriptions")
+}
+
+// 11. 병해충 진단 로그 모델 (Python: PestDiagnosisLogModel)
+model PestDiagnosisLogModel {
+  id           Int      @id @default(autoincrement())
+  diseaseName  String   @map("disease_name")
+  probability  Float    @map("probability")
+  prescription String?  @map("prescription")
+  imagePath    String?  @map("image_path")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("pest_diagnosis_logs")
+}
+
+// 절기의 이름과 시작일/종료일(또는 월/일 범위)을 저장
+model SolarTermGuide {
+  id             Int      @id @default(autoincrement())
+  termName       String   @unique // 예: "입동(立冬)"
+  subTitle       String   // 예: "월동 준비 및 마무리 관리"
+  summary        String   // 예: "겨울이 시작되는 시기입니다."
+  recommendation String   // 예: "월동 작물 보온 피복 및 김장 배추·무 수확 마무리 권장"
+  startMonth     Int      // 시작 월 (1~12)
+  startDay       Int      // 시작 일 (1~31)
+  endMonth       Int      // 종료 월 (1~12)
+  endDay         Int      // 종료 일 (1~31)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@map("solar_term_guides")
 }

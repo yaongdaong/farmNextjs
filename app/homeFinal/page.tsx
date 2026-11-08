@@ -1,16 +1,17 @@
 "use client";
 
 import React, { useState, useEffect, ChangeEvent, FormEvent } from "react";
-import { CropItem, AccountItem, LogEntry, CommunityPost, FarmProfile, AnalyzeResult } from "@/types/farm";
+import { Crop, AccountItem, FarmLog, CommunityPost, Farm, AnalyzeResult } from "@/types/farm";
 import Header from "@/components/Header";
 import HomeTab from "@/components/HomeTab";
 import AiTab from "@/components/AiTab";
 import SolutionTab from "@/components/SolutionTab";
 import FarmModal from "@/components/FarmModal";
 import { updateItemField } from "@/utils/stateHelpers";
-import { getFarmProfile, saveFarmProfile, getLogs, saveLogEntry, analyzeVoiceInput, analyzeFarmImage } from "../actions/farmServerActions";
+import { getFarm, saveFarm, getLogs, saveFarmLog, analyzeVoiceInput, analyzeFarmImage } from "../actions/farmServerActions";
+// import { FarmLog } from "@prisma/client";
 
-export default function HomeFinalPage() {
+export default  function HomeFinalPage() {
   const [activeTab, setActiveTab] = useState<"home" | "ai" | "solution">("home");
 
   const [farmName, setFarmName] = useState<string>("의성 황금 들녘 농장");
@@ -19,20 +20,20 @@ export default function HomeFinalPage() {
 
   const [isFarmModalOpen, setIsFarmModalOpen] = useState<boolean>(false);
 
-  const [crops, setCrops] = useState<CropItem[]>([]);
-  const [editCrops, setEditCrops] = useState<CropItem[]>([]);
-  const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [crops, setCrops] = useState<Crop[]>([]);
+  const [editCrops, setEditCrops] = useState<Crop[]>([]);
+  const [logs, setLogs] = useState<FarmLog[]>([]);
 
   useEffect(() => {
     async function loadInitialData() {
       try {
-        const profile: FarmProfile = await getFarmProfile();
+        const profile: Farm = await getFarm();
         setFarmName(profile.farmName);
         setSelectedSido(profile.selectedSido);
         setSelectedSigungu(profile.selectedSigungu);
         setCrops(profile.crops);
 
-        const initialLogs: LogEntry[] = await getLogs();
+        const initialLogs: FarmLog[] = await getLogs();
         setLogs(initialLogs);
       } catch (error: unknown) {
         console.error("초기 데이터를 불러오는 중 오류 발생:", error);
@@ -47,21 +48,21 @@ export default function HomeFinalPage() {
   };
 
   const handleAddEditCrop = () => {
-    const newCrop: CropItem = {
-      id: Date.now().toString(),
+    const newCrop: Crop = {
+      id: Date.now(),
       name: "",
       area: 0,
       stage: "영양생장",
       facilityType: "노지",
       plantDate: new Date().toISOString().split("T")[0],
       bloomDate: new Date().toISOString().split("T")[0],
-      currentGDD: 0,
-      targetGDD: 1000,
+      currentGdd: 0,
+      targetGdd: 1000,
     };
     setEditCrops([...editCrops, newCrop]);
   };
 
-  const handleEditCropChange = <K extends keyof CropItem>(id: string, field: K, value: CropItem[K]) => {
+  const handleEditCropChange = <K extends keyof Crop>(id: number, field: K, value: Crop[K]) => {
     setEditCrops((prev) => updateItemField(prev, id, field, value));
   };
 
@@ -253,19 +254,19 @@ export default function HomeFinalPage() {
 
   const handleSaveLog = async (e: FormEvent) => {
     e.preventDefault();
-    const newEntry: LogEntry = {
-      id: Date.now().toString(),
+    const newEntry: FarmLog = {
+      id: Date.now(),
       date: logDate,
       targetCrop: logCrop,
       growthStage: logGrowthStage,
       selectedTasks,
-      content: logContent,
+      memo: logContent,
       accountItems: accountItems.filter((i) => i.calcType !== "none" && i.item.trim() !== ""),
     };
 
-    const res = await saveLogEntry(newEntry);
+    const res = await saveFarmLog(newEntry);
     if (res.success) {
-      setLogs(res.logs as LogEntry[]);
+      setLogs(res.logs as FarmLog[]);
       setLogContent("");
       setAccountItems([{ id: Date.now().toString(), calcType: "income", category: "직거래/DTC", item: "", quantity: "", amount: 0 }]);
       alert(res.message);
@@ -276,14 +277,14 @@ export default function HomeFinalPage() {
 
   const handleSaveFarm = async (e: FormEvent) => {
     e.preventDefault();
-    const updatedProfile: FarmProfile = {
+    const updatedProfile: Farm = {
       farmName,
       selectedSido,
       selectedSigungu,
       crops: editCrops,
     };
 
-    const res = await saveFarmProfile(updatedProfile);
+    const res = await saveFarm(updatedProfile);
     if (res.success) {
       setCrops(editCrops);
       setIsFarmModalOpen(false);

@@ -70,7 +70,7 @@ export interface FarmInfo {
 }
 
 // 6. 스마트 영농일지 & 자동 가계부 항목 인터페이스
-export interface FarmLogEntry {
+export interface FarmLog {
   id: string; // 일지 고유 ID
   date: string; // 일지 작성일 (YYYY-MM-DD)
   cropId?: string; // 연관된 작물 고유 ID (선택 사항)

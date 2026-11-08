@@ -1,19 +1,27 @@
+"use client";
 import React, { useRef } from "react";
 import { MapPin, Settings, Calendar, Wallet, Sun, Mic, Camera, Plus, Trash2, ArrowUpRight, ArrowDownRight } from "lucide-react";
-import { CropItem, LogEntry, AccountItem } from "../types/farm";
+import { Crop, FarmLog, AccountItem } from "../types/farm";
 import { WORK_CATEGORIES, GROWTH_STAGE_OPTIONS, INCOME_CATEGORY_OPTIONS, EXPENSE_CATEGORY_OPTIONS } from "../constants/farmData";
+
+interface SolarTermGuide {
+  term: string;
+  name: string;
+  summary: string;
+  recommendation: string;
+}
 
 interface HomeTabProps {
   farmName: string;
   selectedSido: string;
   selectedSigungu: string;
   totalPyung: number;
-  crops: CropItem[];
+  crops: Crop[];
   handleOpenFarmModal: () => void;
   netProfit: number;
   totalIncome: number;
   totalExpense: number;
-  logs: LogEntry[];
+  logs: FarmLog[];
   logDate: string;
   setLogDate: (date: string) => void;
   logCrop: string;
@@ -33,6 +41,12 @@ interface HomeTabProps {
   handleSaveLog: (e: React.FormEvent) => void;
   incomeByCategory: Record<string, number>;
   expenseByCategory: Record<string, number>;
+  guide: {
+    term: string;
+    name: string;
+    summary: string;
+    recommendation: string;
+  };
 }
 
 export default function HomeTab({
@@ -65,6 +79,7 @@ export default function HomeTab({
   handleSaveLog,
   incomeByCategory,
   expenseByCategory,
+  guide,
 }: HomeTabProps) {
   // 💡 사진 스캔 버튼을 파일 인풋과 안전하게 연결하기 위한 ref
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -95,7 +110,7 @@ export default function HomeTab({
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {crops.map((crop) => {
-            const gddProgress = Math.min(100, Math.round((crop.currentGDD / crop.targetGDD) * 100));
+            const gddProgress = Math.min(100, Math.round((crop.currentGdd / crop.targetGdd) * 100));
             return (
               <div key={crop.id} className="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 space-y-3">
                 <div className="flex justify-between items-center">
@@ -123,7 +138,7 @@ export default function HomeTab({
                   <div className="flex justify-between text-[11px] font-bold">
                     <span className="text-slate-500">적산온도 목표 달성률</span>
                     <span className="text-emerald-700">
-                      {gddProgress}% ({crop.currentGDD} / {crop.targetGDD} ℃)
+                      {gddProgress}% ({crop.currentGdd} / {crop.targetGdd} ℃)
                     </span>
                   </div>
                   <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
@@ -175,8 +190,8 @@ export default function HomeTab({
             <span>24절기 농사 가이드</span>
             <Sun className="w-4 h-4 text-blue-600" />
           </div>
-          <p className="text-sm font-black text-blue-950">상강(霜降) - 수확기 관리</p>
-          <p className="text-[11px] text-blue-800">마늘 추비 살포 및 월동 준비 사전 점검 권장</p>
+          <p className="text-sm font-black text-blue-950">{guide.term} - {guide.name}</p>
+          <p className="text-[11px] text-blue-800">{guide.recommendation}</p>
         </div>
       </section>
 
@@ -415,7 +430,7 @@ export default function HomeTab({
                       </span>
                     ))}
                   </div>
-                  <p className="text-slate-800 font-medium">{log.content}</p>
+                  <p className="text-slate-800 font-medium">{log.memo}</p>
                 </div>
 
                 <div className="text-right shrink-0 space-y-1">
