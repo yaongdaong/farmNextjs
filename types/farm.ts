@@ -30,6 +30,7 @@ export interface FarmLog {
 }
 
 export interface Farm {
+  id: number;
   farmName: string;
   selectedSido: string;
   selectedSigungu: string;

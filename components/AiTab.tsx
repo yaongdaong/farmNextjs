@@ -4,6 +4,8 @@
 import React, { useState, useEffect } from "react";
 import { CloudLightning, BellRing, Camera, Sparkles, BarChart3, Send } from "lucide-react";
 import { calculateFertilizer, scheduleHarvest, diagnosePest, subscribeNotification, getCropRecommendations, getMarketPricePrediction, getWeatherHazards } from "@/lib/api";
+import DashboardPage from "@/app/page1";
+import FarmCoreDashboard from "@/components/FarmDashboard";
 
 interface AiTabProps {
   selectedSigungu?: string;
@@ -97,37 +99,31 @@ export default function AiTab({ selectedSigungu = "부산 수영구" }: AiTabPro
   // 컴포넌트 마운트 시 백엔드 분석 엔진 호출
   useEffect(() => {
     async function fetchAnalyzedData() {
-      try {
-        // 1. 농장 작물 목록 조회
-        const cropRes = await fetch("/api/crops/list");
-        if (cropRes.ok) {
-          const cropData = await cropRes.json();
-          if (cropData.success && cropData.crops.length > 0) {
-            setFarmCrops(cropData.crops);
-            if (!selectedCrop) {
-              setSelectedCrop(cropData.crops[0]);
-            }
-          }
-        }
-        // 1. 실시간 기상 재해 분석 데이터 페칭
-        const hazardRes = await getWeatherHazards(selectedSigungu);
-        if (hazardRes.success) setHazards(hazardRes.hazards);
+      // 작물 목록 조회 함수 재사용
+      await fetchFarmCrops();
 
-        // 2. 지역별 파종 추천 작물 페칭
-        const recRes = await getCropRecommendations(selectedSigungu);
-        if (recRes.success) setRecommendations(recRes.recommendations);
+      // 실시간 기상 재해 분석 데이터 페칭
+      const hazardRes = await getWeatherHazards(selectedSigungu);
+      if (hazardRes.success) setHazards(hazardRes.hazards);
 
-        // 3. AI 출하 시세 예측 분석 페칭
-        const targetCrop = selectedCrop || recRes.recommendations?.[0]?.name || "";
-        const marketRes = await getMarketPricePrediction(targetCrop);
-        if (marketRes.success) setMarketData(marketRes);
-      } catch (err) {
-        console.error("실시간 분석 데이터 동기화 실패:", err);
-      }
+      // 지역별 파종 추천 작물 페칭
+      const recRes = await getCropRecommendations(selectedSigungu);
+      if (recRes.success) setRecommendations(recRes.recommendations);
     }
     fetchAnalyzedData();
-  }, [selectedSigungu, selectedCrop]);
+  }, [selectedSigungu]);
 
+  useEffect(() => {
+    async function fetchMarketData() {
+      const targetCrop = selectedCrop || "";
+      if (!targetCrop) return;
+
+      const marketRes = await getMarketPricePrediction(targetCrop);
+      if (marketRes.success) setMarketData(marketRes);
+    }
+    fetchMarketData();
+  }, [selectedCrop]);
+  
   const handleCalculate = async () => {
     try {
       const res = await calculateFertilizer(fertArea);
@@ -343,6 +339,8 @@ export default function AiTab({ selectedSigungu = "부산 수영구" }: AiTabPro
           </div>
         </div>
       </section>
+
+      <FarmCoreDashboard />
 
       {/* STEP 3: 출하 시세 예측 */}
       <section className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-5">
