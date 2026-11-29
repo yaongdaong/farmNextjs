@@ -1,6 +1,7 @@
 // components/AiTab.tsx
 "use client";
 
+import { getFarm } from "@/app/actions/farmServerActions";
 import React, { useState, useEffect } from "react";
 import { CloudLightning, BellRing, Camera, Sparkles, BarChart3, Send } from "lucide-react";
 import { calculateFertilizer, scheduleHarvest, diagnosePest, subscribeNotification, getCropRecommendations, getMarketPricePrediction, getWeatherHazards } from "@/lib/api";
@@ -74,28 +75,24 @@ export default function AiTab({ selectedSigungu = "부산 수영구" }: AiTabPro
 
   async function fetchFarmCrops() {
     try {
-      const response = await fetch("/api/crops/list");
-      if (!response.ok) {
-        console.error(`서버 에러 발생: ${response.status}`);
-        return;
+      // 현재 로그인한 사용자의 농장 정보 조회
+      const farm = await getFarm();
+
+      // 현재 사용자의 농장에 등록된 작물 이름만 추출
+      const cropNames = farm.crops.map((crop) => crop.name);
+
+      setFarmCrops(cropNames);
+      
+      if (cropNames.length > 0 && !selectedCrop) {
+        setSelectedCrop(cropNames[0]);
       }
 
-      // 💡 stream 소모 문제를 방지하기 위해 곧바로 JSON으로 파싱합니다.
-      const data = await response.json();
-
-      if (data.success && data.crops.length > 0) {
-        setFarmCrops(data.crops);
-        if (!selectedCrop) {
-          setSelectedCrop(data.crops[0]);
-        }
-      } else {
-        console.log("등록된 작물이 없습니다. DB를 확인해 주세요.");
-      }
     } catch (err) {
-      console.error("농장 작물 목록 조회 통신 실패:", err);
+      console.error("로그인 사용자 농장 작물 조회 실패:", err);
+      setFarmCrops([]);
     }
   }
-
+      
   // 컴포넌트 마운트 시 백엔드 분석 엔진 호출
   useEffect(() => {
     async function fetchAnalyzedData() {

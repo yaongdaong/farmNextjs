@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Sprout, MessageCircle, Mail, ShoppingBag, ArrowRight, Lock, User, CheckCircle2 } from "lucide-react";
+import { signIn } from "next-auth/react";
 
 export default function AuthPage() {
   // 'kakao' | 'email-login' | 'email-signup' | 'shop-link'
@@ -23,12 +24,57 @@ export default function AuthPage() {
   };
 
   // 이메일 로그인 / 회원가입 제출 핸들러
-  const handleEmailSubmit = (e: React.FormEvent) => {
+  const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSignUp) {
-      alert(`[영농일지 전용 회원가입] ${formData.name}님 가입을 환영합니다.`);
-    } else {
-      alert(`[영농일지 이메일 로그인] ${formData.email} 계정으로 로그인합니다.`);
+
+    try {
+      if (isSignUp) {
+        const response = await fetch("/api/register", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name: formData.name,
+            email: formData.email,
+            password: formData.password,
+          }),
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          alert(result.message || "회원가입에 실패했습니다.");
+          return;
+        }
+
+        alert("회원가입이 완료되었습니다.");
+
+        setIsSignUp(false);
+        setFormData({
+          email: formData.email,
+          password: "",
+          name: "",
+        });
+
+        return;
+      }
+
+      const result = await signIn("credentials", {
+        email: formData.email,
+        password: formData.password,
+        redirect: false,
+      });
+
+      if (result?.error) {
+        alert("이메일 또는 비밀번호를 확인해주세요.");
+        return;
+      }
+
+      window.location.href = "/farm-info";
+    } catch (error) {
+      console.error("인증 오류:", error);
+      alert("인증 처리 중 오류가 발생했습니다.");
     }
   };
 

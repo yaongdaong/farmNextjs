@@ -1,11 +1,11 @@
 import type { NextConfig } from "next";
 
-const nextConfig = {
+const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
-        source: "/api/:path*",
-        destination: "http://localhost:8000/api/:path*", // 👈 FastAPI 백엔드 주소
+        source: "/api/:path((?!(?:auth|crop/[^/]+/integrated-analysis)(?:/|$)).*)",
+        destination: "http://127.0.0.1:8000/api/:path*",
       },
     ];
   },

@@ -7,7 +7,10 @@ export interface Crop{
   plantDate: string;
   bloomDate: string;
   currentGdd: number;
+  baseTemp: number;
+  upperTemp: number;
   targetGdd: number;
+  accumulatedTemp: number;
 }
 
 export interface AccountItem {

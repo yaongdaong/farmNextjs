@@ -1,25 +1,12 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { analyzeCropProgress } from "@/app/actions/cropAnalysis";
+import { analyzeCropProgress, type CropAnalysisResult } from "@/app/actions/cropAnalysis";
 
-interface AnalysisData {
-  crop_name: string;
-  accumulated_gdd: number;
-  today_effective_gdd: number;
-  gdd_progress_percent: number;
-  estimated_harvest_date: string;
-  fertilizer_recommendation: {
-    stage: string;
-    fertilizer_type: string;
-    amount_kg_per_10a: number;
-    description: string;
-  };
-}
 
 export default function CropAnalysisPage() {
   const [isPending, startTransition] = useTransition();
-  const [result, setResult] = useState<AnalysisData | null>(null);
+  const [result, setResult] = useState<CropAnalysisResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);  
   
@@ -92,6 +79,8 @@ export default function CropAnalysisPage() {
           </div>
 
           {/* 2. 비료 시비 추천 */}
+          {result.fertilizer_recommendation && (
+
           <div style={{ border: "1px solid #bbf7d0", padding: "20px", borderRadius: "12px", backgroundColor: "#f0fdf4" }}>
             <h2 style={{ fontSize: "18px", fontWeight: "600", color: "#166534", marginBottom: "10px" }}>💡 맞춤 시비(비료) 처방</h2>
             <p style={{ fontSize: "15px", margin: "4px 0" }}>
@@ -105,6 +94,7 @@ export default function CropAnalysisPage() {
             </p>
             <p style={{ fontSize: "14px", color: "#15803d", marginTop: "8px" }}>{result.fertilizer_recommendation.description}</p>
           </div>
+          )}
         </div>
       )}
     </div>

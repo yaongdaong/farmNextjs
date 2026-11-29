@@ -1,22 +1,35 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import { Calendar, Scale, TrendingUp } from "lucide-react";
+import { getFarm } from "@/app/actions/farmServerActions";
+import type { Farm } from "@/types/farm";
+import { CROP_GDD_DATABASE } from "@/lib/cropGdd";
 
 interface AnalysisData {
   success: boolean;
+  crop_id: number;
+  farm_id: number;
+  crop_name: string;
+  category: string;
+  address: string;
+  plant_date: string;
+  bloom_date: string | null;
+
   harvest_info: {
-    status_message: string;
-    target_harvest_date: string;
-    progress_percent: number;
     current_accumulated_temp: number;
     target_accumulated_temp: number;
+    progress_percent: number;
+    estimated_harvest_date?: string;
+    [key: string]: unknown;
   };
+
   yield_info: {
-    growth_condition: string;
     cultivation_area_pyeong: number;
-    expected_total_yield_kg: number;
     yield_per_pyeong_kg: number;
+    expected_total_yield_kg: number;
+    growth_condition: string;
   };
+
   market_info: {
     recommended_timing: string;
     immediate_sell_price: number;
@@ -26,129 +39,100 @@ interface AnalysisData {
 
 export default function FarmCoreDashboard() {
   const [farmCrops, setFarmCrops] = useState<string[]>([]);
-  const [selectedCrop, setSelectedCrop] = useState("한지형 마늘");
+  const [selectedCrop, setSelectedCrop] = useState("");
+  const [selectedSigungu, setSelectedSigungu] = useState("");
   const [analysisData, setAnalysisData] = useState<AnalysisData | null>(null);
   const [loading, setLoading] = useState(false);
+  const [farmData, setFarmData] = useState<Farm | null>(null);
 
-  //   // 1. 로그인한 사용자의 소유/관리 농장 ID를 세션 또는 유저 정보 API에서 조회
-  //   useEffect(() => {
-  //     async function fetchUserFarmId() {
-  //       try {
-  //         // 예: 현재 로그인한 사용자의 정보를 반환하는 백엔드 API (세션 기반)
-  //         const res = await fetch("/api/auth/me");
-  //         const data = await res.json();
-
-  //         if (data && data.farmId) {
-  //           setFarmId(data.farmId);
-  //         } else {
-  //           console.error("로그인된 유저의 농장 ID를 찾을 수 없습니다.");
-  //         }
-  //       } catch (err) {
-  //         console.error("유저 정보 조회 실패:", err);
-  //       }
-  //     }
-  //     fetchUserFarmId();
-  //   }, []);
-
-  //   // 2. 로그인 유저의 farmId가 확정되면 해당 농장의 핵심 분석 API 호출
-  //   useEffect(() => {
-  //     async function fetchAnalysis() {
-  //       setLoading(true);
-  //       try {
-  //         const res = await fetch(`/api/harvest-core-analysis?cropName=${encodeURIComponent(selectedCrop)}&areaPyeong=300&plantDate=2025-10-15`);
-  //         const data = await res.json();
-  //         if (data.success) {
-  //           setAnalysisData(data);
-  //         }
-  //       } catch (err) {
-  //         console.error("데이터 로드 실패:", err);
-  //       } finally {
-  //         setLoading(false);
-  //       }
-  //     }
-  //     fetchAnalysis();
-  //   }, [farmId, selectedCrop]);
-const fetchAnalysis = async () => {
-  try {
-    const res = await fetch("/api/analyze-crop", {
-      method: "POST", // 1. POST 메서드 명시
-      headers: {
-        "Content-Type": "application/json", // 2. JSON 헤더 설정
-      },
-      body: JSON.stringify({
-        crop_name: selectedCrop?.name || "오이", // 현재 선택된 작물명
-        address_str: selectedSigungu, // 현재 선택된 지역 (예: "전주시")
-        status_type: "growing", // 재배 중("growing") 또는 식재 계획("planned")
-        area_pyeong: 100, // 재배 면적 (평)
-        recent_weather: [], // 필요시 최근 날씨 데이터 배열
-        farming_logs: [], // 필요시 영농일지 배열
-      }),
-    });
-
-    if (!res.ok) {
-      const errorText = await res.text();
-      console.error(`서버 에러 발생: ${res.status}`, errorText);
-      return;
-    }
-
-    const data = await res.json();
-    console.log("작물 분석 데이터 수신 성공:", data);
-    // TODO: 받아온 데이터 상태값(State)에 반영
-  } catch (err) {
-    console.error("작물 분석 API 통신 실패:", err);
-  }
-};
-  // 1. 컴포넌트 마운트 시 농장 작물 목록 조회
+  // 1. 현재 로그인한 사용자의 농장 정보 조회
   useEffect(() => {
     async function fetchFarmCrops() {
       try {
-        const response = await fetch("/api/crops/list");
-        if (!response.ok) {
-          console.error(`서버 에러 발생: ${response.status}`);
-          return;
+        const farm = await getFarm();
+
+        // 농장 전체 정보 저장
+        setFarmData(farm);
+
+        // 로그인한 사용자의 농장에 등록된 작물
+        const cropNames = farm.crops.map((crop) => crop.name);
+        setFarmCrops(cropNames);
+
+        // 농장 주소 설정
+        const farmAddress = `${farm.selectedSido} ${farm.selectedSigungu}`;
+        setSelectedSigungu(farmAddress);
+
+        // 첫 번째 작물 자동 선택
+        if (cropNames.length > 0) {
+          setSelectedCrop((prev) => (prev && cropNames.includes(prev) ? prev : cropNames[0]));
         }
 
-        // 💡 stream 소모 문제를 방지하기 위해 곧바로 JSON으로 파싱합니다.
-        const data = await response.json();
-
-        if (data.success && data.crops.length > 0) {
-          setFarmCrops(data.crops);
-          setSelectedCrop((prev) => (prev && data.crops.includes(prev) ? prev : data.crops[0]));
-        } else {
-          console.log("등록된 작물이 없습니다. DB를 확인해 주세요.");
-        }
+        console.log("현재 로그인 사용자 농장:", farm);
+        console.log("등록된 작물:", cropNames);
+        console.log("농장 주소:", farmAddress);
       } catch (err) {
-        console.error("농장 작물 목록 조회 통신 실패:", err);
+        console.error("로그인 사용자 농장 조회 실패:", err);
+        setFarmCrops([]);
       }
     }
     fetchFarmCrops();
   }, []);
-    
-  // 2. selectedCrop이 바뀔 때마다 해당 작물에 맞는 분석 데이터 API 호출
-    useEffect(() => {
-        if (!selectedCrop) return;
-        async function fetchAnalysis() {
-            setLoading(true);
+
+  // 2. 선택 작물 또는 지역이 바뀔 때 통합 분석 API 호출
+  useEffect(() => {
+    if (!selectedCrop || !selectedSigungu || !farmData) return;
+
+    const currentFarm = farmData;
+
+    async function fetchAnalysis() {
+      setLoading(true);
+      setAnalysisData(null);
+
       try {
-        // 1. 농장 작물 목록 조회
-        const res = await fetch(`/api/analyze-crop`);
-        if (!res.ok) {
-          console.error(`서버 에러 발생: ${res.status}`);
+        // 현재 농장에 등록된 선택 작물 찾기
+        const selectedCropData = currentFarm.crops.find((crop) => crop.name === selectedCrop);
+
+        if (!selectedCropData) {
+          console.error("선택된 작물 정보를 찾을 수 없습니다.");
+          return;
         }
-        const data = await res.json();
+
+        // 통합 분석 API 호출
+        const res = await fetch(`/api/crop/${selectedCropData.id}/integrated-analysis`, {
+          method: "GET",
+          cache: "no-store",
+        });
+
+        if (!res.ok) {
+          const errorText = await res.text();
+          console.error(`통합 분석 API 오류: ${res.status}`, errorText);
+          return;
+        }
+
+        const data: AnalysisData = await res.json();
+
+        console.log("========== 통합 분석 API 결과 ==========");
+        console.log("응답 데이터:", data);
+        console.log("수확 분석:", data.harvest_info);
+        console.log("수확량 분석:", data.yield_info);
+        console.log("시장 분석:", data.market_info);
+        console.log("=======================================");
+
         if (data.success) {
-            setAnalysisData(data);
+          setAnalysisData(data);
         } else {
-          console.log("분석 데이터를 불러오지 못했습니다.");
+          console.error("통합 분석 데이터를 불러오지 못했습니다.");
         }
       } catch (err) {
-        console.error("데이터 로드 통신 실패:", err);
+        console.error("통합 분석 데이터 조회 실패:", err);
       } finally {
         setLoading(false);
       }
     }
+
     fetchAnalysis();
-  }, [selectedCrop]);
+  }, [selectedCrop, selectedSigungu, farmData]);
+
 
   return (
     <section className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-6">
@@ -167,6 +151,14 @@ const fetchAnalysis = async () => {
         </div>
       </div>
 
+      <div className="bg-yellow-100 p-4 rounded-xl text-black">
+        <p>작물 목록: {farmCrops.length}개</p>
+        <p>선택 작물: {selectedCrop}</p>
+        <p>선택 지역: {selectedSigungu}</p>
+        <p>로딩 상태: {String(loading)}</p>
+        <p>분석 데이터: {analysisData ? "있음" : "없음"}</p>
+      </div>
+
       {loading ? (
         <div className="py-12 text-center text-xs text-slate-400 font-bold">농장 환경 및 시세 데이터를 연산 중입니다...</div>
       ) : analysisData ? (
@@ -178,18 +170,18 @@ const fetchAnalysis = async () => {
                 <span className="font-extrabold text-slate-900 text-sm flex items-center gap-1.5">
                   <Calendar className="w-4 h-4 text-emerald-600" /> 1. 최적 수확 시기
                 </span>
-                <span className="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full text-[10px]">{analysisData.harvest_info.status_message}</span>
+                <span className="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full text-[10px]">{analysisData.harvest_info.progress_percent >= 100 ? "수확 가능" : "생육 진행 중"}</span>
               </div>
               <p className="text-slate-600 leading-relaxed">파종일 기준 적산온도 누적 분석 결과, 생육이 원활하게 진행되고 있습니다.</p>
               <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-1.5 font-bold">
                 <div className="flex justify-between text-slate-500">
                   <span>목표 달성 예정일:</span>
-                  <span className="text-slate-900 text-sm">{analysisData.harvest_info.target_harvest_date}</span>
+                  <span className="text-slate-900 text-sm">{analysisData.harvest_info.estimated_harvest_date ?? "예정일 정보 없음"}</span>
                 </div>
                 <div className="flex justify-between text-slate-500">
                   <span>적산온도 달성률:</span>
                   <span className="text-emerald-600">
-                    {analysisData.harvest_info.progress_percent}% ({analysisData.harvest_info.current_accumulated_temp}℃ / {analysisData.harvest_info.target_accumulated_temp}℃)
+                    {analysisData.harvest_info.progress_percent}% ({analysisData.harvest_info.current_accumulated_temp}℃ /{analysisData.harvest_info.target_accumulated_temp}℃ )
                   </span>
                 </div>
               </div>
@@ -204,7 +196,7 @@ const fetchAnalysis = async () => {
                 <span className="font-extrabold text-slate-900 text-sm flex items-center gap-1.5">
                   <Scale className="w-4 h-4 text-indigo-600" /> 2. 예상 수확량
                 </span>
-                <span className="bg-indigo-100 text-indigo-800 font-bold px-2 py-0.5 rounded-full text-[10px]">{analysisData.yield_info.growth_condition}</span>
+                <span className="bg-indigo-100 text-indigo-800 font-bold px-2 py-0.5 rounded-full text-[10px]">{analysisData.harvest_info.progress_percent >= 80 ? "생육 양호" : analysisData.harvest_info.progress_percent >= 40 ? "생육 진행 중" : "생육 초기"}</span>
               </div>
               <p className="text-slate-600 leading-relaxed">현재 재배 면적({analysisData.yield_info.cultivation_area_pyeong}평)과 생육 지수를 바탕으로 산출한 예상 총 수확량입니다.</p>
               <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-1.5 font-bold">
@@ -230,15 +222,15 @@ const fetchAnalysis = async () => {
                 </span>
                 <span className="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full text-[10px]">수익 극대화 추천</span>
               </div>
-              {/* <p className="text-slate-600 leading-relaxed">{analysisData.market_info.recommended_timing}</p> */}
+              <p className="text-slate-600 leading-relaxed">{analysisData.market_info.recommended_timing}</p>
               <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-1.5 font-bold">
                 <div className="flex justify-between text-slate-500">
                   <span>수확 직후 출하 단가:</span>
-                  {/* <span className="text-slate-500">{analysisData.market_info.immediate_sell_price.toLocaleString()} 원/kg</span> */}
+                  <span className="text-slate-500">{analysisData.market_info.immediate_sell_price.toLocaleString()} 원/kg</span>
                 </div>
                 <div className="flex justify-between text-slate-500">
                   <span>저장 후 출하 단가:</span>
-                  {/* <span className="text-emerald-600 text-sm">{analysisData.market_info.stored_sell_price.toLocaleString()} 원/kg (▲ 24%↑)</span> */}
+                  <span className="text-emerald-600 text-sm">{analysisData.market_info.stored_sell_price.toLocaleString()} 원/kg (▲ 24%↑)</span>
                 </div>
               </div>
             </div>

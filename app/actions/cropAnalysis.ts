@@ -8,13 +8,56 @@ const prisma = globalForPrisma.prisma || new Prisma.PrismaClient();
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
 
 export interface WeatherInfo {
-  date?: string;
+  date?: string | null;
   temp: number;
-  avg_temp?: number;
+  avg_temp?: number | null;
   humidity: number;
   rain: number;
   sky: string;
   solHours: number;
+}
+
+export interface FertilizerScheduleItem {
+  stage: string;
+  recommended_date: string;
+  item_name: string;
+  amount_kg: number;
+}
+
+export interface FertilizerRecommendation {
+  stage: string;
+  recommended_date: string;
+  item_name: string;
+  fertilizer_type: string;
+  amount_kg_per_10a: number;
+  description: string;
+}
+
+export interface NotificationTrigger {
+  triggered: boolean;
+  diff_days: number;
+  message: string;
+  action: string;
+}
+
+export interface CropAnalysisResult {
+  crop_name: string;
+  crop_category: string;
+  accuracy_range: string;
+  accumulated_gdd: number;
+  target_accumulated_temp: number;
+  today_effective_gdd: number;
+  gdd_progress_percent: number;
+  estimated_harvest_date: string;
+  harvest_buffer_range: string;
+  expected_yield_kg: number;
+
+  fertilizer_schedule: FertilizerScheduleItem[] | null;
+  fertilizer_recommendation: FertilizerRecommendation | null;
+  notification_trigger: NotificationTrigger | null;
+
+  analysis_report: string | null;
+  weather: WeatherInfo;
 }
 
 // Prisma farmLog 조회 객체 안전한 속성 접근을 위한 확장 타입
@@ -29,19 +72,6 @@ type ExtendedFarmLog = {
   solHours?: number;
 };
 
-interface CropAnalysisResult {
-  crop_name: string;
-  accumulated_gdd: number;
-  today_effective_gdd: number;
-  gdd_progress_percent: number;
-  estimated_harvest_date: string;
-  fertilizer_recommendation: {
-    stage: string;
-    fertilizer_type: string;
-    amount_kg_per_10a: number;
-    description: string;
-  };
-}
 
 export async function analyzeCropProgress(cropId: number, cropName: string, plantDate: string, targetGdd: number = 1200, baseTemp: number = 10.0): Promise<CropAnalysisResult> {
   // 1. Prisma DB에서 해당 작물의 영농 일지(FarmLog) 및 기상 데이터 조회

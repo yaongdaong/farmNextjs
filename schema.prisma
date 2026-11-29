@@ -18,18 +18,13 @@ model Farm {
   totalArea       Float        @map("totalArea")
   gridX           Int          @map("gridX")
   gridY           Int          @map("gridY")
-  plantDate       DateTime?    @map("plantDate")
-  bloomDate       DateTime?    @map("bloomDate")
-  harvestDate     DateTime?    @map("harvestDate")
   statusType      String       @default("PLANNED") @map("statusType")
   growthStatus    String       @default("영농생장기") @map("growthStatus")
-  accumulatedTemp Float        @default(0.0) @map("accumulatedTemp")
-  targetTemp      Float?       @map("targetTemp")
-  baseTemp        Float?       @map("baseTemp")
-  targetGdd       Float?       @map("targetGdd")
   facilityType    String?      @map("facilityType")
   createdAt       DateTime     @default(now()) @map("createdAt")
   updatedAt       DateTime     @updatedAt @map("updatedAt")
+  userId String @map("userId")
+  owner  User   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
   crops           Crop[]
   farmLogs        FarmLog[]
@@ -56,6 +51,7 @@ model Crop {
   baseTemp      Float          @default(10.0) @map("baseTemp")
   upperTemp     Float          @default(30.0) @map("upperTemp")
   targetGdd     Float          @default(1500.0) @map("targetGdd")
+  accumulatedTemp Float        @default(0.0)
   expectedYield Float?         @map("expectedYield")
   plantDate     DateTime?      @map("plantDate")
   bloomDate     DateTime?      @map("bloomDate")
@@ -67,7 +63,7 @@ model Crop {
   logs          UserCropLog[]
   farmLogs      FarmLog[]
 
-  @@map("Crop")
+  @@map("crop")
 }
 
 // 3. 작물 단계별 Gdd 모델 (Python: CropStageGdd)
@@ -85,7 +81,7 @@ model CropStageGdd {
 // 4. 유저 작물 로그 모델 (Python: UserCropLog)
 model UserCropLog {
   id                       Int       @id @default(autoincrement())
-  userId                   Int       @default(1) @map("userId")
+  userId                   String    @map("userId")
   cropId                   Int       @map("cropId")
   lastEventType            String    @default("PLANTED") @map("lastEventType")
   lastEventDate            DateTime  @map("lastEventDate")
@@ -93,6 +89,7 @@ model UserCropLog {
   estimatedHarvestDate     DateTime? @map("estimatedHarvestDate")
   updatedAt                DateTime  @default(now()) @map("updatedAt")
 
+  user                     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   crop                     Crop      @relation(fields: [cropId], references: [id], onDelete: Cascade)
 
   @@map("user_crop_logs")
@@ -126,9 +123,9 @@ model AccountItem {
   item       String   @map("item")
   quantity   String   @map("quantity")
   amount     Int      @map("amount")
-  farnLogId Int      @map("farnLogId")
+  farmLogId Int      @map("farmLogId")
 
-  farnLog   FarmLog  @relation(fields: [farnLogId], references: [id], onDelete: Cascade)
+  farnLog   FarmLog  @relation(fields: [farmLogId], references: [id], onDelete: Cascade)
 
   @@map("account_items")
 }
@@ -214,4 +211,18 @@ model SolarTermGuide {
   updatedAt      DateTime @updatedAt
 
   @@map("solar_term_guides")
+}
+
+model User {
+  id        String   @id
+  email     String?  @unique
+  name      String?
+  password  String?
+  social_id String?  @unique
+  created_at DateTime? @default(now())
+
+  farms     Farm[]
+  userCropLogs UserCropLog[]
+
+  @@map("users")
 }
