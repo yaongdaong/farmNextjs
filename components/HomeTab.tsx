@@ -130,7 +130,14 @@ export default function HomeTab({
                   <p>
                     🌱 재배 면적: <strong className="text-slate-800">{crop.area.toLocaleString()}평</strong>
                   </p>
-                  <p>📅 파종/정식일: {crop.plantDate}</p>
+                  {crop.cultivationMethod === "DIRECT_SEEDING" ? (
+                    <p>📅 파종/정식일: {crop.plantDate}</p>
+                  ) : (
+                    <>
+                      <p>🌱 파종일: {crop.plantDate || "미등록"}</p>
+                      <p>🌿 정식일: {crop.transplantDate || "미등록"}</p>
+                    </>
+                  )}
                   <p>🌸 개화 예상/확인일: {crop.bloomDate}</p>
                 </div>
 
@@ -190,7 +197,9 @@ export default function HomeTab({
             <span>24절기 농사 가이드</span>
             <Sun className="w-4 h-4 text-blue-600" />
           </div>
-          <p className="text-sm font-black text-blue-950">{guide.term} - {guide.name}</p>
+          <p className="text-sm font-black text-blue-950">
+            {guide.term} - {guide.name}
+          </p>
           <p className="text-[11px] text-blue-800">{guide.recommendation}</p>
         </div>
       </section>

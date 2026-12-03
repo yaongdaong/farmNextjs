@@ -76,3 +76,40 @@ export const GROWTH_STAGE_OPTIONS = [
   { value: "성숙/수확", label: "🎯 6. 성숙 및 수확기" },
   { value: "수확후관리", label: "🧹 7. 수확 후 관리기" },
 ];
+
+export const CROP_GDD_DATABASE: Record<string, { baseTemp: number; targetGdd: number }> = {
+  "한지형 마늘": { baseTemp: 0, targetGdd: 1500 },
+  "난지형 마늘": { baseTemp: 2, targetGdd: 1400 },
+  양파: { baseTemp: 5, targetGdd: 1150 },
+  대파: { baseTemp: 6, targetGdd: 1200 },
+
+  "감자 (봄작기)": { baseTemp: 4, targetGdd: 950 },
+  고구마: { baseTemp: 12, targetGdd: 1300 },
+  "무 (가을작기)": { baseTemp: 5, targetGdd: 700 },
+
+  "배추 (김장용)": { baseTemp: 5, targetGdd: 750 },
+  상추: { baseTemp: 4, targetGdd: 500 },
+  시금치: { baseTemp: 3, targetGdd: 600 },
+
+  토마토: { baseTemp: 10, targetGdd: 1100 },
+  딸기: { baseTemp: 5, targetGdd: 900 },
+  "고추 (풋고추/홍고추)": { baseTemp: 13, targetGdd: 1300 },
+  수박: { baseTemp: 12, targetGdd: 1000 },
+  오이: { baseTemp: 11, targetGdd: 850 },
+  "호박 (애호박/단호박)": { baseTemp: 10, targetGdd: 950 },
+
+  "사과 (후지 등)": { baseTemp: 7, targetGdd: 1400 },
+  "배 (원황/신고)": { baseTemp: 7.5, targetGdd: 1350 },
+  "포도 (캠벨/샤인머스캣)": { baseTemp: 10, targetGdd: 1200 },
+  복숭아: { baseTemp: 8, targetGdd: 1150 },
+  "감 (단감/홍시)": { baseTemp: 9, targetGdd: 1300 },
+
+  "쌀 (벼)": { baseTemp: 10, targetGdd: 1250 },
+  "콩 (대두)": { baseTemp: 10, targetGdd: 1100 },
+  옥수수: { baseTemp: 10, targetGdd: 1000 },
+};
+
+export const DEFAULT_CROP_GDD = {
+  baseTemp: 5,
+  targetGdd: 1000,
+};

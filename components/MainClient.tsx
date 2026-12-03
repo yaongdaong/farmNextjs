@@ -10,6 +10,7 @@ import SolutionTab from "@/components/SolutionTab";
 import FarmModal from "@/components/FarmModal";
 import { updateItemField } from "@/utils/stateHelpers";
 import { getFarm, saveFarm, getLogs, saveFarmLog, analyzeVoiceInput, analyzeFarmImage } from "@/app/actions/farmServerActions";
+import { CROP_GDD_DATABASE, DEFAULT_CROP_GDD } from "@/constants/farmData";
 
 interface SolarTermGuide {
   term: string;
@@ -25,9 +26,10 @@ interface MainClientProps {
 export default function MainClient({ initialGuide }: MainClientProps) {
   const [activeTab, setActiveTab] = useState<"home" | "ai" | "solution">("home");
 
-  const [farmName, setFarmName] = useState<string>("의성 황금 들녘 농장");
-  const [selectedSido, setSelectedSido] = useState<string>("경상북도");
-  const [selectedSigungu, setSelectedSigungu] = useState<string>("의성군");
+  const [farmName, setFarmName] = useState<string>("");
+  const [farmId, setFarmId] = useState<number | null>(null);
+  const [selectedSido, setSelectedSido] = useState<string>("");
+  const [selectedSigungu, setSelectedSigungu] = useState<string>("");
 
   const [isFarmModalOpen, setIsFarmModalOpen] = useState<boolean>(false);
 
@@ -40,6 +42,7 @@ export default function MainClient({ initialGuide }: MainClientProps) {
     async function loadInitialData() {
       try {
         const profile: Farm = await getFarm();
+        setFarmId(profile.id);
         setFarmName(profile.farmName);
         setSelectedSido(profile.selectedSido);
         setSelectedSigungu(profile.selectedSigungu);
@@ -66,18 +69,45 @@ export default function MainClient({ initialGuide }: MainClientProps) {
       area: 0,
       stage: "영양생장",
       facilityType: "노지",
+      cultivationMethod: "DIRECT_SEEDING",
       plantDate: new Date().toISOString().split("T")[0],
-      bloomDate: new Date().toISOString().split("T")[0],
+      transplantDate: null,
+      bloomDate: "",
       currentGdd: 0,
-      targetGdd: 1000,
+      baseTemp: DEFAULT_CROP_GDD.baseTemp,
+      upperTemp: 35,
+      targetGdd: DEFAULT_CROP_GDD.targetGdd,
+      accumulatedTemp: 0,
     };
+
     setEditCrops([...editCrops, newCrop]);
   };
 
   const handleEditCropChange = <K extends keyof Crop>(id: number, field: K, value: Crop[K]) => {
-    setEditCrops((prev) => updateItemField(prev, id, field, value));
-  };
+    setEditCrops((prev) =>
+      prev.map((crop) => {
+        if (crop.id !== id) return crop;
 
+        // 작물명이 변경된 경우
+        if (field === "name") {
+          const cropName = String(value);
+          const gddSpec = CROP_GDD_DATABASE[cropName] ?? DEFAULT_CROP_GDD;
+
+          return {
+            ...crop,
+            name: cropName,
+            baseTemp: gddSpec.baseTemp,
+            targetGdd: gddSpec.targetGdd,
+          };
+        }
+
+        return {
+          ...crop,
+          [field]: value,
+        };
+      }),
+    );
+  };
   const [logDate, setLogDate] = useState<string>(new Date().toISOString().split("T")[0]);
   const [logCrop, setLogCrop] = useState<string>("산딸기");
   const [logGrowthStage, setLogGrowthStage] = useState<string>("성숙/수확");
@@ -287,7 +317,14 @@ export default function MainClient({ initialGuide }: MainClientProps) {
 
   const handleSaveFarm = async (e: FormEvent) => {
     e.preventDefault();
+
+    if (farmId === null) {
+      alert("농장 정보를 먼저 불러와 주세요.");
+      return;
+    }
+
     const updatedProfile: Farm = {
+      id: farmId!,
       farmName,
       selectedSido,
       selectedSigungu,

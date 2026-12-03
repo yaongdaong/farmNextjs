@@ -61,22 +61,31 @@ export async function getFarm(): Promise<Farm> {
       throw new Error("등록된 농장이 없습니다.");
     }
 
-    const mappedCrops: Crop[] = farmData.crops.map((crop) => ({
-      id: crop.id,
-      name: crop.name,
-      area: crop.area ?? 0,
-      stage: crop.stage ?? "",
-      facilityType: crop.facilityType ?? "",
-      
-      plantDate: crop.plantDate?.toISOString() ?? "",
-      bloomDate: crop.bloomDate?.toISOString() ?? "",
-      harvestDate: crop.harvestDate?.toISOString() ?? "",
-      currentGdd: crop.currentGdd ?? 0,
-      baseTemp: crop.baseTemp ?? 0,
-      upperTemp: crop.upperTemp ?? 0,
-      targetGdd: crop.targetGdd ?? 0,
-      accumulatedTemp: crop.accumulatedTemp ?? 0,
-    }));
+    
+const mappedCrops: Crop[] = farmData.crops.map((crop) => ({
+  id: crop.id,
+  name: crop.name,
+  area: crop.area ?? 0,
+  stage: crop.stage ?? "",
+  facilityType: crop.facilityType ?? "",
+
+  // 재배 방식
+  cultivationMethod: crop.cultivationMethod as "DIRECT_SEEDING" | "TRANSPLANTING",
+  transplantDate: crop.transplantDate?.toISOString() ?? null,
+
+  // 재배 날짜
+  plantDate: crop.plantDate?.toISOString() ?? "",
+  bloomDate: crop.bloomDate?.toISOString() ?? "",
+  harvestDate: crop.harvestDate?.toISOString() ?? "",
+
+  // 적산온도 데이터
+  currentGdd: crop.currentGdd ?? 0,
+  baseTemp: crop.baseTemp ?? 0,
+  upperTemp: crop.upperTemp ?? 0,
+  targetGdd: crop.targetGdd ?? 0,
+  accumulatedTemp: crop.accumulatedTemp ?? 0,
+}));
+
 
     return {
       id: farmData.id,
@@ -94,6 +103,7 @@ export async function getFarm(): Promise<Farm> {
 /**
  * 2. 농장 정보 및 작물 설정 저장 (통합 Farm & Crop upsert)
  */
+
 
 export async function saveFarm(profile: Farm): Promise<{ readonly success: boolean; readonly message: string }> {
   try {
@@ -142,10 +152,19 @@ export async function saveFarm(profile: Farm): Promise<{ readonly success: boole
             area: crop.area,
             stage: crop.stage,
             facilityType: crop.facilityType,
+
+            // 재배 방식 및 재배 날짜
+            cultivationMethod: crop.cultivationMethod,
             plantDate: crop.plantDate ? new Date(crop.plantDate) : null,
+            transplantDate: crop.transplantDate ? new Date(crop.transplantDate) : null,
             bloomDate: crop.bloomDate ? new Date(crop.bloomDate) : null,
+
+            // 적산온도 분석 데이터
             currentGdd: crop.currentGdd,
+            baseTemp: crop.baseTemp,
+            upperTemp: crop.upperTemp,
             targetGdd: crop.targetGdd,
+            accumulatedTemp: crop.accumulatedTemp,
           };
 
           if (existingCrop) {
@@ -183,10 +202,19 @@ export async function saveFarm(profile: Farm): Promise<{ readonly success: boole
                 area: crop.area,
                 stage: crop.stage,
                 facilityType: crop.facilityType,
+
+                // 재배 방식 및 재배 날짜
+                cultivationMethod: crop.cultivationMethod,
                 plantDate: crop.plantDate ? new Date(crop.plantDate) : null,
+                transplantDate: crop.transplantDate ? new Date(crop.transplantDate) : null,
                 bloomDate: crop.bloomDate ? new Date(crop.bloomDate) : null,
+
+                // 적산온도 분석 데이터
                 currentGdd: crop.currentGdd,
+                baseTemp: crop.baseTemp,
+                upperTemp: crop.upperTemp,
                 targetGdd: crop.targetGdd,
+                accumulatedTemp: crop.accumulatedTemp,
               })),
             },
           },
@@ -209,6 +237,7 @@ export async function saveFarm(profile: Farm): Promise<{ readonly success: boole
     };
   }
 }
+
 
 /**
  * 3. 저장된 영농일지 리스트 불러오기 (통합 FarmLog & AccountItem 모델 사용)

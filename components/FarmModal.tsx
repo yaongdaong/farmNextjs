@@ -89,7 +89,7 @@ export default function FarmModal({ isOpen, onClose, farmName, setFarmName, sele
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                     <div>
                       <label className="block text-[10px] text-slate-500 font-bold mb-0.5">작물명</label>
                       <input type="text" value={c.name} onChange={(e) => handleEditCropChange(c.id, "name", e.target.value)} className="w-full p-2 border rounded-lg bg-white" required />
@@ -102,7 +102,7 @@ export default function FarmModal({ isOpen, onClose, farmName, setFarmName, sele
 
                     <div>
                       <label className="block text-[10px] text-slate-500 font-bold mb-0.5">시설 유형</label>
-                      <select value={c.facilityType} onChange={(e) => handleEditCropChange(c.id, "facilityType", e.target.value as Crop["facilityType"])} className="w-full p-2 border rounded-lg bg-white font-semibold text-slate-800">
+                      <select value={c.facilityType} onChange={(e) => handleEditCropChange(c.id, "facilityType", e.target.value)} className="w-full p-2 border rounded-lg bg-white font-semibold text-slate-800">
                         {FACILITY_TYPE_OPTIONS.map((fOpt) => (
                           <option key={fOpt.value} value={fOpt.value}>
                             {fOpt.label}
@@ -122,14 +122,33 @@ export default function FarmModal({ isOpen, onClose, farmName, setFarmName, sele
                       </select>
                     </div>
 
+                    {/* 재배 방식 */}
                     <div>
-                      <label className="block text-[10px] text-slate-500 font-bold mb-0.5">파종일</label>
-                      <input type="date" value={c.plantDate} onChange={(e) => handleEditCropChange(c.id, "plantDate", e.target.value)} className="w-full p-2 border rounded-lg bg-white" />
+                      <label className="block text-[10px] text-slate-500 font-bold mb-0.5">재배 방식</label>
+                      <select value={c.cultivationMethod} onChange={(e) => handleEditCropChange(c.id, "cultivationMethod", e.target.value as Crop["cultivationMethod"])} className="w-full p-2 border rounded-lg bg-white font-semibold">
+                        <option value="DIRECT_SEEDING">직파 재배</option>
+                        <option value="TRANSPLANTING">육묘 후 정식</option>
+                      </select>
                     </div>
 
+                    {/* 파종일 */}
+                    <div>
+                      <label className="block text-[10px] text-slate-500 font-bold mb-0.5">파종일</label>
+                      <input type="date" value={c.plantDate || ""} onChange={(e) => handleEditCropChange(c.id, "plantDate", e.target.value)} className="w-full p-2 border rounded-lg bg-white" />
+                    </div>
+
+                    {/* 정식일: 정식 재배일 때만 표시 */}
+                    {c.cultivationMethod === "TRANSPLANTING" && (
+                      <div>
+                        <label className="block text-[10px] text-slate-500 font-bold mb-0.5">정식일</label>
+                        <input type="date" value={c.transplantDate || ""} onChange={(e) => handleEditCropChange(c.id, "transplantDate", e.target.value)} className="w-full p-2 border rounded-lg bg-white" />
+                      </div>
+                    )}
+
+                    {/* 개화일 */}
                     <div>
                       <label className="block text-[10px] text-slate-500 font-bold mb-0.5">개화일</label>
-                      <input type="date" value={c.bloomDate} onChange={(e) => handleEditCropChange(c.id, "bloomDate", e.target.value)} className="w-full p-2 border rounded-lg bg-white" />
+                      <input type="date" value={c.bloomDate || ""} onChange={(e) => handleEditCropChange(c.id, "bloomDate", e.target.value)} className="w-full p-2 border rounded-lg bg-white" />
                     </div>
                   </div>
                 </div>

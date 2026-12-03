@@ -170,12 +170,12 @@ export default function FarmCoreDashboard() {
                 <span className="font-extrabold text-slate-900 text-sm flex items-center gap-1.5">
                   <Calendar className="w-4 h-4 text-emerald-600" /> 1. 최적 수확 시기
                 </span>
-                <span className="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full text-[10px]">{analysisData.harvest_info.progress_percent >= 100 ? "수확 가능" : "생육 진행 중"}</span>
+                <span className="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full text-[10px]">{analysisData.harvest_info.progress_percent >= 100 ? "목표 적산온도 도달" : "목표 적산온도 미도달"}</span>
               </div>
               <p className="text-slate-600 leading-relaxed">파종일 기준 적산온도 누적 분석 결과, 생육이 원활하게 진행되고 있습니다.</p>
               <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-1.5 font-bold">
                 <div className="flex justify-between text-slate-500">
-                  <span>목표 달성 예정일:</span>
+                  <span>목표 적산온도 최초 도달일:</span>
                   <span className="text-slate-900 text-sm">{analysisData.harvest_info.estimated_harvest_date ?? "예정일 정보 없음"}</span>
                 </div>
                 <div className="flex justify-between text-slate-500">

@@ -4,7 +4,14 @@ export interface Crop{
   area: number;
   stage: string;
   facilityType: string;
+
+  // 재배 방식
+  cultivationMethod: "DIRECT_SEEDING" | "TRANSPLANTING";
+
+  // 파종일과 정식일
   plantDate: string;
+  transplantDate: string | null;
+  
   bloomDate: string;
   currentGdd: number;
   baseTemp: number;

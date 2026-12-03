@@ -47,6 +47,10 @@ model Crop {
   facilityType  String?        @map("facilityType")
   currentGdd    Int?           @map("currentGdd")
   
+  // 재배 방식 및 일정
+  cultivationMethod String    @default("DIRECT_SEEDING") @map("cultivationMethod")
+  transplantDate    DateTime? @map("transplantDate")
+  
   // Gdd 및 예측 필드 (Python의 targetGdd과 일치)
   baseTemp      Float          @default(10.0) @map("baseTemp")
   upperTemp     Float          @default(30.0) @map("upperTemp")
