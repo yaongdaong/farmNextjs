@@ -30,7 +30,8 @@ export default function FarmModal({ isOpen, onClose, farmName, setFarmName, sele
         </button>
 
         <h3 className="text-lg font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
-          <Settings className="w-5 h-5 text-emerald-600" /> 상세 농장 및 작물 정보 수정
+          <Settings className="w-5 h-5 text-emerald-600" />
+          상세 농장 및 작물 정보 수정
         </h3>
 
         <form onSubmit={handleSaveFarm} className="space-y-5 text-xs">
@@ -47,7 +48,9 @@ export default function FarmModal({ isOpen, onClose, farmName, setFarmName, sele
                 onChange={(e) => {
                   setSelectedSido(e.target.value);
                   const sigunguList = KOREA_SIGUNGU[e.target.value] || [];
-                  if (sigunguList.length > 0) setSelectedSigungu(sigunguList[0]);
+                  if (sigunguList.length > 0) {
+                    setSelectedSigungu(sigunguList[0]);
+                  }
                 }}
                 className="w-full p-2.5 border border-slate-200 rounded-xl bg-white font-semibold"
               >
@@ -84,7 +87,7 @@ export default function FarmModal({ isOpen, onClose, farmName, setFarmName, sele
                 <div key={c.id} className="p-4 bg-emerald-50/40 border border-emerald-200/80 rounded-2xl space-y-3">
                   <div className="flex justify-between items-center font-bold text-slate-800 border-b border-emerald-100 pb-2">
                     <span>작물 #{idx + 1}</span>
-                    <button type="button" onClick={() => setEditCrops(editCrops.filter((item) => item.id !== c.id))} className="text-rose-600 hover:underline text-[11px] cursor-pointer">
+                    <button type="button" onClick={() => setEditCrops((prev) => prev.filter((item) => item.id !== c.id))} className="text-rose-600 hover:underline text-[11px] cursor-pointer">
                       삭제
                     </button>
                   </div>
@@ -96,8 +99,18 @@ export default function FarmModal({ isOpen, onClose, farmName, setFarmName, sele
                     </div>
 
                     <div>
+                      <label className="block text-[10px] text-slate-500 font-bold mb-0.5">품종</label>
+                      <input type="text" value={c.variety ?? ""} onChange={(e) => handleEditCropChange(c.id, "variety", e.target.value)} placeholder="예: 대추방울토마토" className="w-full p-2 border rounded-lg bg-white" />
+                    </div>
+
+                    <div>
                       <label className="block text-[10px] text-slate-500 font-bold mb-0.5">재배면적(평)</label>
-                      <input type="number" value={c.area} onChange={(e) => handleEditCropChange(c.id, "area", Number(e.target.value))} className="w-full p-2 border rounded-lg bg-white" required />
+                      <input type="number" min="0" value={c.area} onChange={(e) => handleEditCropChange(c.id, "area", Number(e.target.value))} className="w-full p-2 border rounded-lg bg-white" required />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] text-slate-500 font-bold mb-0.5">재식 밀도(주/㎡)</label>
+                      <input type="number" min="0" step="0.1" value={c.plantingDensity ?? ""} onChange={(e) => handleEditCropChange(c.id, "plantingDensity", e.target.value === "" ? null : Number(e.target.value))} placeholder="예: 3.5" className="w-full p-2 border rounded-lg bg-white" />
                     </div>
 
                     <div>
@@ -137,7 +150,7 @@ export default function FarmModal({ isOpen, onClose, farmName, setFarmName, sele
                       <input type="date" value={c.plantDate || ""} onChange={(e) => handleEditCropChange(c.id, "plantDate", e.target.value)} className="w-full p-2 border rounded-lg bg-white" />
                     </div>
 
-                    {/* 정식일: 정식 재배일 때만 표시 */}
+                    {/* 정식일 */}
                     {c.cultivationMethod === "TRANSPLANTING" && (
                       <div>
                         <label className="block text-[10px] text-slate-500 font-bold mb-0.5">정식일</label>

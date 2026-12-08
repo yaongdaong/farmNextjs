@@ -34,16 +34,18 @@ interface RecommendationItem {
 
 interface MarketData {
   success: boolean;
-  crop_name: string; // 👈 이 부분을 추가해 줍니다!
-  current_price: number;
+  crop_name: string;
+  current_price: number | null;
+  week_before_price: number | null;
   unit: string;
   market_name: string;
   advice: string;
   description: string;
-  peak_price: number;
-  next_week_price: number;
-  price_diff_percent: number; // (또는 diff_percent 백엔드 반환값에 맞춰 확인)
+  peak_price: number | null;
+  next_week_price: number | null;
+  diff_percent: number | null;
   optimal_date: string;
+  price_date?: string;
 }
 
 interface HazardItem {
@@ -110,16 +112,31 @@ export default function AiTab({ selectedSigungu = "부산 수영구" }: AiTabPro
     fetchAnalyzedData();
   }, [selectedSigungu]);
 
-  useEffect(() => {
-    async function fetchMarketData() {
-      const targetCrop = selectedCrop || "";
-      if (!targetCrop) return;
-
-      const marketRes = await getMarketPricePrediction(targetCrop);
-      if (marketRes.success) setMarketData(marketRes);
+useEffect(() => {
+  async function fetchMarketData() {
+    if (!selectedCrop) {
+      setMarketData(null);
+      return;
     }
-    fetchMarketData();
-  }, [selectedCrop]);
+
+    setMarketData(null);
+
+    try {
+      const marketRes = await getMarketPricePrediction(selectedCrop);
+
+      if (marketRes.success) {
+        setMarketData(marketRes);
+      } else {
+        setMarketData(null);
+      }
+    } catch (error) {
+      console.error("작물별 가격 분석 실패:", error);
+      setMarketData(null);
+    }
+  }
+
+  fetchMarketData();
+}, [selectedCrop]);
   
   const handleCalculate = async () => {
     try {
@@ -374,11 +391,16 @@ export default function AiTab({ selectedSigungu = "부산 수영구" }: AiTabPro
             <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-1 font-bold">
               <div className="flex justify-between text-slate-500">
                 <span>예상 최고가 도매 시세:</span>
-                <span className="text-emerald-600">{marketData ? `${marketData.peak_price.toLocaleString()} 원 / kg` : "-"}</span>
+                <span className="text-emerald-600"> {marketData?.peak_price != null ? `${marketData.peak_price.toLocaleString()} 원 / kg` : "예측 모델 연결 전"}</span>
               </div>
               <div className="flex justify-between text-slate-500">
                 <span>다음 주 예상 시세:</span>
-                <span className="text-rose-500">{marketData ? `${marketData.next_week_price.toLocaleString()} 원 / kg (▼ ${Math.abs(marketData.price_diff_percent)}% 감소)` : "-"}</span>
+                <span className="text-rose-500">{marketData?.next_week_price != null ? `${marketData.next_week_price.toLocaleString()} 원 / kg` : "예측 모델 연결 전"}</span>
+              </div>
+
+              <div className="flex justify-between text-slate-500">
+                <span>현재 실제 도매 시세:</span>
+                <span className="text-indigo-600">{marketData?.current_price != null ? `${marketData.current_price.toLocaleString()} 원 / kg` : "데이터 없음"}</span>
               </div>
             </div>
           </div>

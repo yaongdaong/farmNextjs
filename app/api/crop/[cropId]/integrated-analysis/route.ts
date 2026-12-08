@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
+import { redirect } from "next/navigation";
 
 console.log("🔥 통합 분석 Next.js route.ts 로드됨");
 
@@ -18,8 +19,8 @@ export async function GET(request: Request, { params }: RouteContext) {
 
     console.log("Next.js 로그인 사용자 ID:", userId);
 
-    if (!userId) {
-      return NextResponse.json({ detail: "로그인이 필요합니다." }, { status: 401 });
+    if (!session?.user?.id) {
+      redirect("/login");
     }
 
     // 2. 작물 ID 확인

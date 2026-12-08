@@ -1,3 +1,5 @@
+// auth.ts
+
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { prisma } from "@/lib/prisma";
@@ -73,9 +75,36 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
 
     async session({ session, token }) {
-      if (session.user && token.id) {
-        session.user.id = token.id as string;
+      if (!session.user || !token.id) {
+        return {
+          ...session,
+          user: undefined,
+        };
       }
+
+      // JWT에 저장된 ID가 실제 DB에도 존재하는지 확인
+      const user = await prisma.user.findUnique({
+        where: {
+          id: token.id as string,
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      });
+
+      // DB에 사용자가 없으면 세션 사용자 정보 제거
+      if (!user) {
+        return {
+          ...session,
+          user: undefined,
+        };
+      }
+
+      session.user.id = user.id;
+      session.user.name = user.name ?? "";
+      session.user.email = user.email ?? "";
 
       return session;
     },

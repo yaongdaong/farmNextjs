@@ -198,7 +198,7 @@ export default function FarmCoreDashboard() {
                 </span>
                 <span className="bg-indigo-100 text-indigo-800 font-bold px-2 py-0.5 rounded-full text-[10px]">{analysisData.harvest_info.progress_percent >= 80 ? "생육 양호" : analysisData.harvest_info.progress_percent >= 40 ? "생육 진행 중" : "생육 초기"}</span>
               </div>
-              <p className="text-slate-600 leading-relaxed">현재 재배 면적({analysisData.yield_info.cultivation_area_pyeong}평)과 생육 지수를 바탕으로 산출한 예상 총 수확량입니다.</p>
+              <p className="text-slate-600 leading-relaxed"> 재배 면적과 작물별 평당 표준 수확량을 기준으로 계산한 예상 수확량입니다.</p>
               <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-1.5 font-bold">
                 <div className="flex justify-between text-slate-500">
                   <span>예상 총 수확량:</span>
@@ -222,15 +222,15 @@ export default function FarmCoreDashboard() {
                 </span>
                 <span className="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full text-[10px]">수익 극대화 추천</span>
               </div>
-              <p className="text-slate-600 leading-relaxed">{analysisData.market_info.recommended_timing}</p>
+              <p className="text-slate-600 leading-relaxed">{analysisData.market_info.recommended_timing ?? "출하 시기 분석 데이터 없음"}</p>
               <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-1.5 font-bold">
                 <div className="flex justify-between text-slate-500">
                   <span>수확 직후 출하 단가:</span>
-                  <span className="text-slate-500">{analysisData.market_info.immediate_sell_price.toLocaleString()} 원/kg</span>
+                  <span className="text-slate-500">{analysisData.market_info.immediate_sell_price != null ? `${analysisData.market_info.immediate_sell_price.toLocaleString()} 원/kg` : "데이터 없음"}</span>
                 </div>
                 <div className="flex justify-between text-slate-500">
                   <span>저장 후 출하 단가:</span>
-                  <span className="text-emerald-600 text-sm">{analysisData.market_info.stored_sell_price.toLocaleString()} 원/kg (▲ 24%↑)</span>
+                  <span className="text-emerald-600 text-sm"> {analysisData.market_info.stored_sell_price != null ? `${analysisData.market_info.stored_sell_price.toLocaleString()} 원/kg` : "예측 데이터 없음"}</span>
                 </div>
               </div>
             </div>

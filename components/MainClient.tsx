@@ -41,19 +41,39 @@ export default function MainClient({ initialGuide }: MainClientProps) {
   useEffect(() => {
     async function loadInitialData() {
       try {
-        const profile: Farm = await getFarm();
-        setFarmId(profile.id);
-        setFarmName(profile.farmName);
-        setSelectedSido(profile.selectedSido);
-        setSelectedSigungu(profile.selectedSigungu);
-        setCrops(profile.crops);
+        const profile = await getFarm();
 
+        if (profile) {
+          // 등록된 농장이 있는 경우
+          setFarmId(profile.id);
+          setFarmName(profile.farmName);
+          setSelectedSido(profile.selectedSido);
+          setSelectedSigungu(profile.selectedSigungu);
+
+          setCrops(
+            profile.crops.map((crop) => ({
+              ...crop,
+              variety: crop.variety ?? "",
+              plantingDensity: crop.plantingDensity ?? null,
+            })),
+          );
+        } else {
+          // 등록된 농장이 없는 경우
+          setFarmId(null);
+          setFarmName("");
+          setSelectedSido("");
+          setSelectedSigungu("");
+          setCrops([]);
+        }
+
+        // 영농일지 불러오기
         const initialLogs: FarmLog[] = await getLogs();
         setLogs(initialLogs);
       } catch (error: unknown) {
         console.error("초기 데이터를 불러오는 중 오류 발생:", error);
       }
     }
+
     loadInitialData();
   }, []);
 
@@ -66,7 +86,9 @@ export default function MainClient({ initialGuide }: MainClientProps) {
     const newCrop: Crop = {
       id: Date.now(),
       name: "",
+      variety: "",
       area: 0,
+      plantingDensity: null,
       stage: "영양생장",
       facilityType: "노지",
       cultivationMethod: "DIRECT_SEEDING",
@@ -318,13 +340,7 @@ export default function MainClient({ initialGuide }: MainClientProps) {
   const handleSaveFarm = async (e: FormEvent) => {
     e.preventDefault();
 
-    if (farmId === null) {
-      alert("농장 정보를 먼저 불러와 주세요.");
-      return;
-    }
-
-    const updatedProfile: Farm = {
-      id: farmId!,
+    const updatedProfile: Omit<Farm, "id"> = {
       farmName,
       selectedSido,
       selectedSigungu,
@@ -332,8 +348,22 @@ export default function MainClient({ initialGuide }: MainClientProps) {
     };
 
     const res = await saveFarm(updatedProfile);
+
     if (res.success) {
-      setCrops(editCrops);
+      // 저장된 농장 정보를 다시 불러오기
+      const profile = await getFarm();
+      
+      if (!profile) {
+        alert("농장 정보가 저장되었지만 다시 불러오지 못했습니다.");
+        return;
+      }
+
+      setFarmId(profile.id);
+      setFarmName(profile.farmName);
+      setSelectedSido(profile.selectedSido);
+      setSelectedSigungu(profile.selectedSigungu);
+      setCrops(profile.crops);
+
       setIsFarmModalOpen(false);
       alert(res.message);
     } else {

@@ -1,7 +1,11 @@
-export interface Crop{
+// farm.ts
+
+export interface Crop {
   id: number;
   name: string;
+  variety: string | null;
   area: number;
+  plantingDensity: number | null;
   stage: string;
   facilityType: string;
 
@@ -11,7 +15,7 @@ export interface Crop{
   // 파종일과 정식일
   plantDate: string;
   transplantDate: string | null;
-  
+
   bloomDate: string;
   currentGdd: number;
   baseTemp: number;

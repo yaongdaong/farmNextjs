@@ -1,3 +1,4 @@
+// next.js-schema.prisma
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
@@ -30,6 +31,7 @@ model Farm {
   farmLogs        FarmLog[]
   predictions     Prediction[]
   harvests        Harvest[]
+  pestDiagnosisLogs PestDiagnosisLogModel[]
 
   @@map("farm")
 }
@@ -40,6 +42,8 @@ model Crop {
   farmId        Int            @map("farmId")
   name          String         @map("name")
   status        String         @default("ACTIVE") @map("status")
+  variety        String?       @map("variety")
+  plantingDensity Float?       @map("plantingDensity")
   
   // 프론트엔드 UI용 필드
   area          Int?           @map("area")
@@ -66,6 +70,9 @@ model Crop {
   stages        CropStageGdd[]
   logs          UserCropLog[]
   farmLogs      FarmLog[]
+  harvests      Harvest[]
+  predictions       Prediction[]
+  pestDiagnosisLogs PestDiagnosisLogModel[]
 
   @@map("crop")
 }
@@ -138,12 +145,14 @@ model AccountItem {
 model Prediction {
   id                   Int       @id @default(autoincrement())
   farmId               Int       @map("farmId")
+  cropId               Int       @map("cropId")
   predictedHarvestDate DateTime? @map("predictedHarvestDate")
   predictedYield       Float?    @map("predictedYield")
   predictedGdd         Float?    @map("predictedGdd")
   predictionDate       DateTime  @default(now()) @map("predictionDate")
 
   farm                 Farm      @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  crop                 Crop      @relation(fields: [cropId], references: [id], onDelete: Cascade)
 
   @@map("predictions")
 }
@@ -152,12 +161,14 @@ model Prediction {
 model Harvest {
   id                Int      @id @default(autoincrement())
   farmId            Int      @map("farmId")
+  cropId            Int      @map("cropId")
   actualHarvestDate DateTime @map("actualHarvestDate")
   actualYield       Float    @map("actualYield")
   memo              String?  @map("memo")
   createdAt         DateTime @default(now()) @map("createdAt")
 
   farm              Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  crop              Crop     @relation(fields: [cropId], references: [id], onDelete: Cascade)
 
   @@map("harvests")
 }
@@ -191,11 +202,16 @@ model NotificationSubscriptionModel {
 // 11. 병해충 진단 로그 모델 (Python: PestDiagnosisLogModel)
 model PestDiagnosisLogModel {
   id           Int      @id @default(autoincrement())
+  farmId       Int      @map("farmId")
+  cropId       Int      @map("cropId")
   diseaseName  String   @map("disease_name")
   probability  Float    @map("probability")
   prescription String?  @map("prescription")
   imagePath    String?  @map("image_path")
   createdAt    DateTime @default(now()) @map("created_at")
+
+  farm         Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  crop         Crop     @relation(fields: [cropId], references: [id], onDelete: Cascade)
 
   @@map("pest_diagnosis_logs")
 }

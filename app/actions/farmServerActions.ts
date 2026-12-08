@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { Farm, FarmLog, AnalyzeResult, Crop } from "@/types/farm";
 import { auth } from "@/auth";
+import { redirect } from "next/navigation";
 
 const FASTAPI_URL = process.env.FASTAPI_URL || "http://localhost:8000";
 
@@ -42,13 +43,13 @@ async function getFarmGridCoords(address: string): Promise<{
  * 1. 농장 정보 및 작물 리스트 불러오기 (통합 Farm 모델 사용)
  */
 
-export async function getFarm(): Promise<Farm> {
+export async function getFarm(): Promise<Farm | null> {
   try {
     const session = await auth();
     const userId = session?.user?.id;
 
-    if (!userId) {
-      throw new Error("로그인이 필요합니다.");
+    if (!session?.user?.id) {
+      redirect("/login");
     }
 
     const farmData = await prisma.farm.findFirst({
@@ -58,40 +59,43 @@ export async function getFarm(): Promise<Farm> {
     });
 
     if (!farmData) {
-      throw new Error("등록된 농장이 없습니다.");
+      return null;
     }
 
-    
-const mappedCrops: Crop[] = farmData.crops.map((crop) => ({
-  id: crop.id,
-  name: crop.name,
-  area: crop.area ?? 0,
-  stage: crop.stage ?? "",
-  facilityType: crop.facilityType ?? "",
+    const mappedCrops: Crop[] = farmData.crops.map((crop) => ({
+      id: crop.id,
+      name: crop.name,
 
-  // 재배 방식
-  cultivationMethod: crop.cultivationMethod as "DIRECT_SEEDING" | "TRANSPLANTING",
-  transplantDate: crop.transplantDate?.toISOString() ?? null,
+      // 품종 및 재식 밀도
+      variety: crop.variety ?? "",
+      plantingDensity: crop.plantingDensity ?? null,
 
-  // 재배 날짜
-  plantDate: crop.plantDate?.toISOString() ?? "",
-  bloomDate: crop.bloomDate?.toISOString() ?? "",
-  harvestDate: crop.harvestDate?.toISOString() ?? "",
+      area: crop.area ?? 0,
+      stage: crop.stage ?? "",
+      facilityType: crop.facilityType ?? "",
 
-  // 적산온도 데이터
-  currentGdd: crop.currentGdd ?? 0,
-  baseTemp: crop.baseTemp ?? 0,
-  upperTemp: crop.upperTemp ?? 0,
-  targetGdd: crop.targetGdd ?? 0,
-  accumulatedTemp: crop.accumulatedTemp ?? 0,
-}));
+      // 재배 방식
+      cultivationMethod: crop.cultivationMethod as "DIRECT_SEEDING" | "TRANSPLANTING",
+      transplantDate: crop.transplantDate?.toISOString() ?? null,
 
+      // 재배 날짜
+      plantDate: crop.plantDate?.toISOString() ?? "",
+      bloomDate: crop.bloomDate?.toISOString() ?? "",
+      harvestDate: crop.harvestDate?.toISOString() ?? "",
+
+      // 적산온도 데이터
+      currentGdd: crop.currentGdd ?? 0,
+      baseTemp: crop.baseTemp ?? 0,
+      upperTemp: crop.upperTemp ?? 0,
+      targetGdd: crop.targetGdd ?? 0,
+      accumulatedTemp: crop.accumulatedTemp ?? 0,
+    }));
 
     return {
       id: farmData.id,
       farmName: farmData.name,
-      selectedSido: farmData.selectedSido ?? "경상북도",
-      selectedSigungu: farmData.selectedSigungu ?? "의성군",
+      selectedSido: farmData.selectedSido ?? "",
+      selectedSigungu: farmData.selectedSigungu ?? "",
       crops: mappedCrops,
     };
   } catch (error) {
@@ -104,15 +108,26 @@ const mappedCrops: Crop[] = farmData.crops.map((crop) => ({
  * 2. 농장 정보 및 작물 설정 저장 (통합 Farm & Crop upsert)
  */
 
-
-export async function saveFarm(profile: Farm): Promise<{ readonly success: boolean; readonly message: string }> {
+export async function saveFarm(profile: Omit<Farm, "id">): Promise<{ readonly success: boolean; readonly message: string }> {
   try {
     // 현재 로그인한 사용자 확인
     const session = await auth();
     const userId = session?.user?.id;
 
-    if (!userId) {
-      throw new Error("로그인이 필요합니다.");
+    if (!session?.user?.id) {
+      redirect("/login");
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+
+    console.log("현재 세션 userId:", userId);
+    console.log("DB 사용자 조회 결과:", user);
+
+    if (!user) {
+      throw new Error("로그인 세션의 사용자 정보가 DB에 없습니다.");
     }
 
     const address = `${profile.selectedSido} ${profile.selectedSigungu}`;
@@ -149,6 +164,10 @@ export async function saveFarm(profile: Farm): Promise<{ readonly success: boole
 
           const cropData = {
             name: crop.name,
+            // 품종 및 재식 밀도
+            variety: crop.variety || null,
+            plantingDensity: crop.plantingDensity ?? null,
+
             area: crop.area,
             stage: crop.stage,
             facilityType: crop.facilityType,
@@ -202,6 +221,9 @@ export async function saveFarm(profile: Farm): Promise<{ readonly success: boole
                 area: crop.area,
                 stage: crop.stage,
                 facilityType: crop.facilityType,
+                // 품종 및 재식 밀도
+                variety: crop.variety || null,
+                plantingDensity: crop.plantingDensity ?? null,
 
                 // 재배 방식 및 재배 날짜
                 cultivationMethod: crop.cultivationMethod,
@@ -238,7 +260,6 @@ export async function saveFarm(profile: Farm): Promise<{ readonly success: boole
   }
 }
 
-
 /**
  * 3. 저장된 영농일지 리스트 불러오기 (통합 FarmLog & AccountItem 모델 사용)
  */
@@ -248,8 +269,8 @@ export async function getLogs(): Promise<FarmLog[]> {
     const session = await auth();
     const userId = session?.user?.id;
 
-    if (!userId) {
-      throw new Error("로그인이 필요합니다.");
+    if (!session?.user?.id) {
+      redirect("/login");
     }
 
     const logsFromDb = await prisma.farmLog.findMany({
@@ -303,8 +324,8 @@ export async function saveFarmLog(entry: FarmLog): Promise<{
     const session = await auth();
     const userId = session?.user?.id;
 
-    if (!userId) {
-      throw new Error("로그인이 필요합니다.");
+    if (!session?.user?.id) {
+      redirect("/login");
     }
 
     const farm = await prisma.farm.findFirst({
