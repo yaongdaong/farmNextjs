@@ -131,12 +131,12 @@ export default function MainClient({ initialGuide }: MainClientProps) {
     );
   };
   const [logDate, setLogDate] = useState<string>(new Date().toISOString().split("T")[0]);
-  const [logCrop, setLogCrop] = useState<string>("산딸기");
-  const [logGrowthStage, setLogGrowthStage] = useState<string>("성숙/수확");
-  const [selectedTasks, setSelectedTasks] = useState<string[]>(["수확"]);
+  const [logCrop, setLogCrop] = useState<string>("");
+  const [logGrowthStage, setLogGrowthStage] = useState<string>("");
+  const [selectedTasks, setSelectedTasks] = useState<string[]>([]);
   const [logContent, setLogContent] = useState<string>("");
 
-  const [accountItems, setAccountItems] = useState<AccountItem[]>([{ id: "1", calcType: "income", category: "직거래/DTC", item: "", quantity: "", amount: 0 }]);
+  const [accountItems, setAccountItems] = useState<AccountItem[]>([]);
 
   const handleAddAccountItem = () => {
     const newItem: AccountItem = {

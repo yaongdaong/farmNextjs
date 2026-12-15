@@ -1,3 +1,5 @@
+// seed.ts
+
 import { prisma } from "@/lib/prisma";
 
 const solarTermsData = [

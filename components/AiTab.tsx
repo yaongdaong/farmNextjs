@@ -1,12 +1,11 @@
 // components/AiTab.tsx
 "use client";
 
-import { getFarm } from "@/app/actions/farmServerActions";
-import React, { useState, useEffect } from "react";
 import { CloudLightning, BellRing, Camera, Sparkles, BarChart3, Send } from "lucide-react";
-import { calculateFertilizer, scheduleHarvest, diagnosePest, subscribeNotification, getCropRecommendations, getMarketPricePrediction, getWeatherHazards } from "@/lib/api";
-import DashboardPage from "@/app/page1";
-import FarmCoreDashboard from "@/components/FarmDashboard";
+import { getFarm } from "@/app/actions/farmServerActions";
+import React, { useState, useEffect, useRef } from "react";
+import { calculateFertilizer, scheduleHarvest, diagnosePest, subscribeNotification, getCropRecommendations, getWeatherHazards } from "@/lib/api";
+import type { Farm } from "@/types/farm";
 
 interface AiTabProps {
   selectedSigungu?: string;
@@ -33,26 +32,45 @@ interface RecommendationItem {
 }
 
 interface MarketData {
+  crop_name: string;
+  estimated_harvest_date: string | null;
+  expected_yield_kg: number | null;
+  recent_market: {
+    "30_days": {
+      highest_price: number;
+      highest_date: string;
+    } | null;
+  } | null;
+  three_year_analysis: {
+    start_date: string;
+    end_date: string;
+    observed_days: number;
+    highest_price: number;
+    highest_date: string;
+    price_scope: string | null;
+  } | null;
+  predicted_harvest_price: number | null;
+}
+
+interface AnalysisData {
   success: boolean;
   crop_name: string;
-  current_price: number | null;
-  week_before_price: number | null;
-  unit: string;
-  market_name: string;
-  advice: string;
-  description: string;
-  peak_price: number | null;
-  next_week_price: number | null;
-  diff_percent: number | null;
-  optimal_date: string;
-  price_date?: string;
+  harvest_info: {
+    progress_percent: number;
+    estimated_harvest_date?: string;
+  };
+  yield_info: {
+    cultivation_area_pyeong: number;
+    yield_per_pyeong_kg: number;
+    expected_total_yield_kg: number;
+  };
+  market_info: MarketData;
 }
 
 interface HazardItem {
   type: string;
   title: string;
   level: string;
-  color: string;
   description: string;
 }
 
@@ -67,84 +85,145 @@ export default function AiTab({ selectedSigungu = "부산 수영구" }: AiTabPro
   const [phone, setPhone] = useState<string>("");
   const [subscribeMsg, setSubscribeMsg] = useState<string>("");
 
-  // 실시간 분석 데이터 상태
   const [hazards, setHazards] = useState<HazardItem[]>([]);
   const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
-
+  const [farmData, setFarmData] = useState<Farm | null>(null);
   const [farmCrops, setFarmCrops] = useState<string[]>([]);
   const [selectedCrop, setSelectedCrop] = useState<string>("");
-  const [marketData, setMarketData] = useState<MarketData | null>(null);
 
-  async function fetchFarmCrops() {
+  const [analysisData, setAnalysisData] = useState<AnalysisData | null>(null);
+  const [loadingAnalysis, setLoadingAnalysis] = useState<boolean>(false);
+
+  const marketData = analysisData?.market_info ?? null;
+  const farmFetchedRef = useRef<boolean>(false);
+  const analysisRequestIdRef = useRef(0);
+
+  const fetchFarmCrops = async () => {
     try {
-      // 현재 로그인한 사용자의 농장 정보 조회
       const farm = await getFarm();
 
-      // 현재 사용자의 농장에 등록된 작물 이름만 추출
-      const cropNames = farm.crops.map((crop) => crop.name);
-
-      setFarmCrops(cropNames);
-      
-      if (cropNames.length > 0 && !selectedCrop) {
-        setSelectedCrop(cropNames[0]);
+      if (!farm) {
+        setFarmData(null);
+        setFarmCrops([]);
+        setSelectedCrop("");
+        setAnalysisData(null);
+        setLoadingAnalysis(false);
+        return;
       }
 
-    } catch (err) {
-      console.error("로그인 사용자 농장 작물 조회 실패:", err);
+      setFarmData(farm);
+      setFarmCrops(farm.crops.map((crop) => crop.name));
+      setSelectedCrop("");
+      setAnalysisData(null);
+      setLoadingAnalysis(false);
+    } catch (error) {
+      console.error("농장 작물 조회 실패:", error);
+      setFarmData(null);
       setFarmCrops([]);
+      setSelectedCrop("");
+      setAnalysisData(null);
+      setLoadingAnalysis(false);
     }
-  }
-      
-  // 컴포넌트 마운트 시 백엔드 분석 엔진 호출
+  };
+
   useEffect(() => {
-    async function fetchAnalyzedData() {
-      // 작물 목록 조회 함수 재사용
-      await fetchFarmCrops();
+    if (farmFetchedRef.current) return;
+    farmFetchedRef.current = true;
+    fetchFarmCrops();
+  }, []);
 
-      // 실시간 기상 재해 분석 데이터 페칭
-      const hazardRes = await getWeatherHazards(selectedSigungu);
-      if (hazardRes.success) setHazards(hazardRes.hazards);
+  useEffect(() => {
+    if (!selectedSigungu) return;
+    let cancelled = false;
 
-      // 지역별 파종 추천 작물 페칭
-      const recRes = await getCropRecommendations(selectedSigungu);
-      if (recRes.success) setRecommendations(recRes.recommendations);
+    async function fetchWeatherAndRecommendations() {
+      try {
+        const [hazardRes, recRes] = await Promise.all([getWeatherHazards(selectedSigungu), getCropRecommendations(selectedSigungu)]);
+
+        if (cancelled) return;
+        if (hazardRes.success) setHazards(hazardRes.hazards);
+        if (recRes.success) setRecommendations(recRes.recommendations);
+      } catch (error) {
+        console.error("기상·작물 추천 데이터 조회 실패:", error);
+      }
     }
-    fetchAnalyzedData();
+
+    fetchWeatherAndRecommendations();
+    return () => {
+      cancelled = true;
+    };
   }, [selectedSigungu]);
 
-useEffect(() => {
-  async function fetchMarketData() {
-    if (!selectedCrop) {
-      setMarketData(null);
-      return;
-    }
+  useEffect(() => {
+    if (!selectedCrop || !farmData) return;
 
-    setMarketData(null);
+    const selectedCropData = farmData.crops.find((crop) => crop.name === selectedCrop);
 
-    try {
-      const marketRes = await getMarketPricePrediction(selectedCrop);
+    if (!selectedCropData) return;
 
-      if (marketRes.success) {
-        setMarketData(marketRes);
-      } else {
-        setMarketData(null);
+    // 비동기 함수 내부에서 사용할 값 별도 저장
+    const cropId = selectedCropData.id;
+    const cropName = selectedCropData.name;
+
+    const requestId = ++analysisRequestIdRef.current;
+    let cancelled = false;
+
+    async function fetchIntegratedAnalysis() {
+      setLoadingAnalysis(true);
+      setAnalysisData(null);
+
+      try {
+        console.log("통합 분석 시작:", cropName);
+
+        const res = await fetch(`/api/crop/${cropId}/integrated-analysis`, {
+          method: "GET",
+          cache: "no-store",
+        });
+
+        if (!res.ok) {
+          const errorText = await res.text();
+          throw new Error(`통합 분석 API 오류 (${res.status}): ${errorText}`);
+        }
+
+        const data: AnalysisData = await res.json();
+
+        if (cancelled || requestId !== analysisRequestIdRef.current) {
+          return;
+        }
+
+        if (!data.success) {
+          throw new Error("통합 분석 결과가 정상적으로 반환되지 않았습니다.");
+        }
+
+        setAnalysisData(data);
+        console.log("통합 분석 완료:", data);
+      } catch (error) {
+        console.error("통합 분석 조회 실패:", error);
+
+        if (!cancelled && requestId === analysisRequestIdRef.current) {
+          setAnalysisData(null);
+        }
+      } finally {
+        if (requestId === analysisRequestIdRef.current) {
+          setLoadingAnalysis(false);
+          console.log("통합 분석 로딩 종료");
+        }
       }
-    } catch (error) {
-      console.error("작물별 가격 분석 실패:", error);
-      setMarketData(null);
     }
-  }
 
-  fetchMarketData();
-}, [selectedCrop]);
-  
+    fetchIntegratedAnalysis();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedCrop, farmData]);
+
   const handleCalculate = async () => {
     try {
       const res = await calculateFertilizer(fertArea);
       if (res.success) setCalcResult(res.data);
     } catch (err: unknown) {
-      const error = err as Error;
-      alert(`비료 계산 오류: ${error.message}`);
+      alert(`비료 계산 오류: ${(err as Error).message}`);
     }
   };
 
@@ -158,25 +237,48 @@ useEffect(() => {
       const res = await diagnosePest(selectedFile);
       if (res.success) setPestResult(res.data);
     } catch (err: unknown) {
-      const error = err as Error;
-      alert(`AI 진단 오류: ${error.message}`);
+      alert(`AI 진단 오류: ${(err as Error).message}`);
     } finally {
       setLoadingPest(false);
     }
   };
 
   const handleHarvestSchedule = async () => {
+    if (!selectedCrop) {
+      alert("작물을 먼저 선택해주세요.");
+      return;
+    }
+
+    const harvestDate = analysisData?.harvest_info.estimated_harvest_date;
+    const expectedYield = analysisData?.yield_info.expected_total_yield_kg;
+    const expectedPrice = marketData?.predicted_harvest_price;
+
+    if (!harvestDate) {
+      alert("예상 수확일 분석 데이터가 없습니다.");
+      return;
+    }
+    if (expectedYield == null || expectedYield <= 0) {
+      alert("예상 수확량 분석 데이터가 없습니다.");
+      return;
+    }
+    if (expectedPrice == null || expectedPrice <= 0) {
+      alert("현재 예상 판매 단가 예측 모델이 연결되지 않았습니다.");
+      return;
+    }
+
+    const expectedRevenue = Math.round(expectedYield * expectedPrice);
+
     try {
-      const res = await scheduleHarvest({
-        cropName: "산딸기",
-        harvestDate: "2026-10-31",
-        expectedKg: Math.round(fertArea * 1.0), // 면적 기반 실시간 계산치 연동
-        expectedRevenue: Math.round(fertArea * 1.0 * 18500),
+      await scheduleHarvest({
+        cropName: selectedCrop,
+        harvestDate,
+        expectedKg: expectedYield,
+        expectedRevenue,
       });
-      if (res.success) alert(res.message);
-    } catch (err: unknown) {
-      const error = err as Error;
-      alert(`수확 예약 오류: ${error.message}`);
+      alert("수확 일정이 등록되었습니다.");
+    } catch (error) {
+      console.error("수확 일정 등록 실패:", error);
+      alert("수확 일정 등록에 실패했습니다.");
     }
   };
 
@@ -189,8 +291,7 @@ useEffect(() => {
       const res = await subscribeNotification(phone, selectedSigungu);
       if (res.success) setSubscribeMsg(res.message);
     } catch (err: unknown) {
-      const error = err as Error;
-      alert(`구독 신청 오류: ${error.message}`);
+      alert(`구독 신청 오류: ${(err as Error).message}`);
     }
   };
 
@@ -354,75 +455,85 @@ useEffect(() => {
         </div>
       </section>
 
-      <FarmCoreDashboard />
-
-      {/* STEP 3: 출하 시세 예측 */}
+      {/* STEP 3: AI 수확 및 출하 분석 */}
       <section className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-5">
         <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <div className="w-10 h-10 rounded-2xl bg-indigo-100 text-indigo-800 flex items-center justify-center font-extrabold text-lg">
+          <div className="w-10 h-10 rounded-2xl bg-indigo-100 text-indigo-800 flex items-center justify-center">
             <BarChart3 className="w-6 h-6 text-indigo-600" />
           </div>
           <div>
-            <h2 className="text-lg font-black text-slate-900">3. AI 출하 적기 및 최고가 시세 예측</h2>
-            <p className="text-xs text-slate-500">도매시장 데이터 및 실시간 기상 알고리즘 기반 시세 변동 분석</p>
+            <h2 className="text-lg font-black text-slate-900">3. AI 수확 및 출하 분석</h2>
+            <p className="text-xs text-slate-500">적산온도 기반 예상 수확량과 KAMIS 과거 일별 시세 분석</p>
           </div>
         </div>
 
-        {/* 작물 선택 버튼 렌더링부 */}
         <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl overflow-x-auto">
           {farmCrops.length > 0 ? (
             farmCrops.map((crop) => (
-              <button key={crop} onClick={() => setSelectedCrop(crop)} className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all whitespace-nowrap ${selectedCrop === crop ? "bg-white text-indigo-600 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
+              <button key={crop} onClick={() => setSelectedCrop(crop)} className={`px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap ${selectedCrop === crop ? "bg-white text-indigo-600 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
                 🌱 {crop}
               </button>
             ))
           ) : (
-            <span className="text-xs text-slate-400 px-3 py-1.5 font-bold">⚠️ 등록된 작물이 없습니다. 농장 관리에서 작물을 먼저 등록해 주세요.</span>
+            <span className="text-xs text-slate-400 px-3 py-1.5">등록된 작물이 없습니다.</span>
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="font-extrabold text-slate-900 text-sm">🌱 {marketData ? `${marketData.crop_name} 실시간 시세 예측` : "내 농장 작물 시세 분석 중..."}</span>
-              <span className="bg-indigo-100 text-indigo-800 font-bold px-2.5 py-0.5 rounded-full text-[11px]">{marketData ? marketData.advice : "분석 중..."}</span>
-            </div>
-            <p className="text-slate-600 leading-relaxed">{marketData ? marketData.description : "실시간 도매시장 분석 엔진 연동 중..."}</p>
-            <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-1 font-bold">
-              <div className="flex justify-between text-slate-500">
-                <span>예상 최고가 도매 시세:</span>
-                <span className="text-emerald-600"> {marketData?.peak_price != null ? `${marketData.peak_price.toLocaleString()} 원 / kg` : "예측 모델 연결 전"}</span>
-              </div>
-              <div className="flex justify-between text-slate-500">
-                <span>다음 주 예상 시세:</span>
-                <span className="text-rose-500">{marketData?.next_week_price != null ? `${marketData.next_week_price.toLocaleString()} 원 / kg` : "예측 모델 연결 전"}</span>
+        {!selectedCrop ? (
+          <div className="py-10 text-center text-sm text-slate-400">분석할 작물을 선택해주세요.</div>
+        ) : loadingAnalysis ? (
+          <div className="py-10 text-center text-sm text-slate-400">농장 환경 및 KAMIS 시세 데이터를 분석하고 있습니다.</div>
+        ) : !analysisData ? (
+          <div className="py-10 text-center text-sm text-slate-400">분석 데이터를 불러오지 못했습니다.</div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="bg-slate-50 border rounded-2xl p-5 space-y-2">
+                <p className="text-xs font-bold text-slate-500">1. AI 예상 수확일</p>
+                <p className="text-xl font-black text-slate-900">{analysisData.harvest_info.estimated_harvest_date ?? "데이터 없음"}</p>
+                <p className="text-xs text-slate-500">적산온도 달성률 {analysisData.harvest_info.progress_percent ?? 0}%</p>
               </div>
 
-              <div className="flex justify-between text-slate-500">
-                <span>현재 실제 도매 시세:</span>
-                <span className="text-indigo-600">{marketData?.current_price != null ? `${marketData.current_price.toLocaleString()} 원 / kg` : "데이터 없음"}</span>
+              <div className="bg-slate-50 border rounded-2xl p-5 space-y-2">
+                <p className="text-xs font-bold text-slate-500">2. AI 예상 수확량</p>
+                <p className="text-xl font-black text-indigo-600">{analysisData.yield_info.expected_total_yield_kg != null ? `${analysisData.yield_info.expected_total_yield_kg.toLocaleString()} kg` : "데이터 없음"}</p>
+                <p className="text-xs text-slate-500">평당 예상 수확량 {analysisData.yield_info.yield_per_pyeong_kg ?? "-"} kg</p>
               </div>
-            </div>
-          </div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="font-extrabold text-slate-900 text-sm">🧄 한지형 마늘 저장 및 수확 타이밍</span>
-              <span className="bg-emerald-100 text-emerald-800 font-bold px-2.5 py-0.5 rounded-full text-[11px]">정상 수확 추천</span>
-            </div>
-            <p className="text-slate-600 leading-relaxed">현재 전국 마늘 재고 분석 결과 안정세를 보이고 있습니다. 적정 적산온도(1,500℃) 달성 후 수확을 권장합니다.</p>
-            <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-1 font-bold">
-              <div className="flex justify-between text-slate-500">
-                <span>목표 적산온도 달성 예정일:</span>
-                <span className="text-slate-800">2026년 5월 10일</span>
+              <div className="bg-slate-50 border rounded-2xl p-5 space-y-2">
+                <p className="text-xs font-bold text-slate-500">3. 예상 판매 단가</p>
+                <p className="text-xl font-black text-emerald-600">{marketData?.predicted_harvest_price != null ? `${marketData.predicted_harvest_price.toLocaleString()} 원/kg` : "예측 모델 연결 전"}</p>
+                <p className="text-xs text-slate-500">예상 수확 시점의 판매 가격</p>
               </div>
-              <div className="flex justify-between text-slate-500">
-                <span>예상 수확 후 kg당 평당 단가:</span>
-                <span className="text-emerald-600">7,800 원 / kg (안정세 유지)</span>
+
+              <div className="bg-slate-50 border rounded-2xl p-5 space-y-2">
+                <p className="text-xs font-bold text-slate-500">4. 예상 매출</p>
+                <p className="text-xl font-black text-indigo-600">{marketData?.predicted_harvest_price != null && analysisData.yield_info.expected_total_yield_kg != null ? `${Math.round(marketData.predicted_harvest_price * analysisData.yield_info.expected_total_yield_kg).toLocaleString()} 원` : "예측 모델 연결 전"}</p>
+                <p className="text-xs text-slate-500">예상 수확량 × 예상 판매 단가</p>
+              </div>
+
+              <div className="bg-slate-50 border rounded-2xl p-5 space-y-2">
+                <p className="text-xs font-bold text-slate-500">5. 최근 30일 최고가</p>
+                <p className="text-xl font-black text-rose-600">{marketData?.recent_market?.["30_days"]?.highest_price != null ? `${marketData.recent_market["30_days"].highest_price.toLocaleString()} 원/kg` : "데이터 없음"}</p>
+                <p className="text-xs text-slate-500">최고가 발생일 {marketData?.recent_market?.["30_days"]?.highest_date ?? "-"}</p>
+              </div>
+
+              <div className="bg-slate-50 border rounded-2xl p-5 space-y-2">
+                <p className="text-xs font-bold text-slate-500">6. 과거 3개년 최고가</p>
+                <p className="text-xl font-black text-amber-600">{marketData?.three_year_analysis?.highest_price != null ? `${marketData.three_year_analysis.highest_price.toLocaleString()} 원/kg` : "데이터 없음"}</p>
+                <p className="text-xs text-slate-500">최고가 발생일 {marketData?.three_year_analysis?.highest_date ?? "-"}</p>
               </div>
             </div>
-          </div>
-        </div>
+
+            <div className="bg-slate-50 rounded-xl p-4 text-xs text-slate-500 space-y-1">
+              <p>
+                KAMIS 조사 기간: {marketData?.three_year_analysis?.start_date ?? "-"} ~ {marketData?.three_year_analysis?.end_date ?? "-"}
+              </p>
+              <p>유효 가격 데이터: {marketData?.three_year_analysis?.observed_days ?? 0}일</p>
+              <p>가격 범위: {marketData?.three_year_analysis?.price_scope ?? "확인되지 않음"}</p>
+            </div>
+          </>
+        )}
       </section>
 
       {/* STEP 4: 수확 단계 */}

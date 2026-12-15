@@ -1,3 +1,5 @@
+// components/FarmDashboard.tsx
+
 "use client";
 import React, { useState, useEffect } from "react";
 import { Calendar, Scale, TrendingUp } from "lucide-react";
@@ -5,7 +7,7 @@ import { getFarm } from "@/app/actions/farmServerActions";
 import type { Farm } from "@/types/farm";
 import { CROP_GDD_DATABASE } from "@/lib/cropGdd";
 
-interface AnalysisData {
+export interface AnalysisData {
   success: boolean;
   crop_id: number;
   farm_id: number;
@@ -37,7 +39,11 @@ interface AnalysisData {
   };
 }
 
-export default function FarmCoreDashboard() {
+interface FarmCoreDashboardProps {
+  onAnalysisChange?: (data: AnalysisData | null) => void;
+}
+
+export default function FarmCoreDashboard({ onAnalysisChange }: FarmCoreDashboardProps) {
   const [farmCrops, setFarmCrops] = useState<string[]>([]);
   const [selectedCrop, setSelectedCrop] = useState("");
   const [selectedSigungu, setSelectedSigungu] = useState("");
@@ -50,6 +56,16 @@ export default function FarmCoreDashboard() {
     async function fetchFarmCrops() {
       try {
         const farm = await getFarm();
+
+        // 농장 정보가 없는 경우 처리
+        if (!farm) {
+          setFarmData(null);
+          setFarmCrops([]);
+          setSelectedCrop("");
+          setSelectedSigungu("");
+          setAnalysisData(null);
+          return;
+        }
 
         // 농장 전체 정보 저장
         setFarmData(farm);
@@ -67,9 +83,8 @@ export default function FarmCoreDashboard() {
           setSelectedCrop((prev) => (prev && cropNames.includes(prev) ? prev : cropNames[0]));
         }
 
-        console.log("현재 로그인 사용자 농장:", farm);
-        console.log("등록된 작물:", cropNames);
-        console.log("농장 주소:", farmAddress);
+        // 작물은 사용자가 드롭다운에서 직접 선택
+        setSelectedCrop("");
       } catch (err) {
         console.error("로그인 사용자 농장 조회 실패:", err);
         setFarmCrops([]);
@@ -87,7 +102,7 @@ export default function FarmCoreDashboard() {
     async function fetchAnalysis() {
       setLoading(true);
       setAnalysisData(null);
-
+      onAnalysisChange?.(null);
       try {
         // 현재 농장에 등록된 선택 작물 찾기
         const selectedCropData = currentFarm.crops.find((crop) => crop.name === selectedCrop);
@@ -120,7 +135,10 @@ export default function FarmCoreDashboard() {
 
         if (data.success) {
           setAnalysisData(data);
+          onAnalysisChange?.(data);
         } else {
+          setAnalysisData(null);
+          onAnalysisChange?.(null);
           console.error("통합 분석 데이터를 불러오지 못했습니다.");
         }
       } catch (err) {
@@ -132,7 +150,6 @@ export default function FarmCoreDashboard() {
 
     fetchAnalysis();
   }, [selectedCrop, selectedSigungu, farmData]);
-
 
   return (
     <section className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-6">

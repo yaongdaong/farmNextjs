@@ -1,6 +1,6 @@
 // lib/api.ts
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API_BASE_URL = "";
 
 // 공통 에러 핸들러
 async function handleResponse(response: Response) {
@@ -86,13 +86,40 @@ export async function getCropRecommendations(sigungu: string) {
 }
 
 // AI 출하 시세 예측 조회
-export async function getMarketPricePrediction(cropName: string) {
-  const res = await fetch(`${API_BASE_URL}/api/market/price-prediction?crop_name=${encodeURIComponent(cropName)}`, { cache: "no-store" });
+export async function getMarketPricePrediction(cropName: string, estimatedHarvestDate?: string, expectedYieldKg?: number) {
+  const params = new URLSearchParams({
+    crop_name: cropName,
+  });
+
+  if (estimatedHarvestDate) {
+    params.set("estimated_harvest_date", estimatedHarvestDate);
+  }
+
+  if (expectedYieldKg != null) {
+    params.set("expected_yield_kg", String(expectedYieldKg));
+  }
+
+  const res = await fetch(`${API_BASE_URL}/api/market/price-prediction?${params.toString()}`, { cache: "no-store" });
+
   return handleResponse(res);
 }
 
 // 실시간 기상 재해 분석 리포트 조회
 export async function getWeatherHazards(sigungu: string) {
-  const res = await fetch(`${API_BASE_URL}/api/weather/hazards?sigungu=${encodeURIComponent(sigungu)}`, { cache: "no-store" });
-  return handleResponse(res);
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/weather/hazards?sigungu=${encodeURIComponent(sigungu)}`, {
+      method: "GET",
+      cache: "no-store",
+    });
+
+    return handleResponse(res);
+  } catch (error) {
+    console.error("기상 재해 API 연결 실패:", {
+      API_BASE_URL,
+      sigungu,
+      error,
+    });
+
+    throw error;
+  }
 }

@@ -428,30 +428,44 @@ export async function analyzeFarmImage(base64Image: string, targetCropName: stri
 // DB에서 절기 조회
 
 export async function getCurrentSolarTermGuide() {
+  // 한국 시간 기준 현재 월과 일 가져오기
   const today = new Date();
-  const currentMonth = today.getMonth() + 1;
-  const currentDay = today.getDate();
 
-  // 오늘 날짜(월/일)가 속하는 절기 가이드를 DB에서 조회
-  // (단순화된 예시: startMonth/Day 와 endMonth/Day 사이 조건)
+  const dateParts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Seoul",
+    month: "numeric",
+    day: "numeric",
+  }).formatToParts(today);
+
+  const currentMonth = Number(dateParts.find((part) => part.type === "month")?.value);
+
+  const currentDay = Number(dateParts.find((part) => part.type === "day")?.value);
+
   try {
+    // DB에 저장된 24절기 데이터 조회
     const guides = await prisma.solarTermGuide.findMany();
 
+    console.log("등록된 절기 데이터 개수:", guides.length);
+    console.log("한국 기준 현재 날짜:", currentMonth, currentDay);
+
+    // 현재 날짜에 해당하는 절기 찾기
     const matchedGuide = guides.find((guide) => {
-      // 날짜를 월-일 기반 숫자(예: 11월 7일 -> 1107)로 비교하면 연도가 바뀌는 구간(소한~대한 등)도 쉽게 처리 가능
       const startVal = guide.startMonth * 100 + guide.startDay;
       const endVal = guide.endMonth * 100 + guide.endDay;
       const targetVal = currentMonth * 100 + currentDay;
 
+      // 일반적인 날짜 범위
       if (startVal <= endVal) {
         return targetVal >= startVal && targetVal <= endVal;
-      } else {
-        // 연도가 바뀌는 구간 (예: 12월 22일 ~ 1월 5일)
-        return targetVal >= startVal || targetVal <= endVal;
       }
+
+      // 연말에서 연초로 이어지는 날짜 범위
+      return targetVal >= startVal || targetVal <= endVal;
     });
 
     if (matchedGuide) {
+      console.log("현재 절기:", matchedGuide.termName);
+
       return {
         term: matchedGuide.termName,
         name: matchedGuide.subTitle,
@@ -459,11 +473,13 @@ export async function getCurrentSolarTermGuide() {
         recommendation: matchedGuide.recommendation,
       };
     }
+
+    console.warn("현재 날짜에 해당하는 절기 데이터가 없습니다.");
   } catch (error) {
     console.error("절기 데이터 조회 실패:", error);
   }
 
-  // 데이터가 없을 경우 기본값 반환
+  // DB 조회 실패 또는 해당 절기 데이터가 없을 때
   return {
     term: "절기 안내",
     name: "시즌 농사 관리",
@@ -471,3 +487,4 @@ export async function getCurrentSolarTermGuide() {
     recommendation: "주요 작물 생육 상태를 수시로 점검해 주세요.",
   };
 }
+
